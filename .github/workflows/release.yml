@@ -1,0 +1,374 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: Optional semantic version override (e.g. 1.0.0); auto-calculated when empty
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: release-lumicode
+  cancel-in-progress: false
+
+env:
+  SCHEME: LumiCode
+  APP_NAME: LumiCode
+  DESTINATION: generic/platform=macOS
+  REPO_LINK: https://github.com/CofficLab/LumiCode
+
+jobs:
+  prepare:
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    outputs:
+      source_sha: ${{ steps.metadata.outputs.source_sha }}
+      marketing_version: ${{ steps.metadata.outputs.marketing_version }}
+      build_number: ${{ steps.metadata.outputs.build_number }}
+      tag: ${{ steps.metadata.outputs.tag }}
+      previous_tag: ${{ steps.metadata.outputs.previous_tag }}
+    steps:
+      - name: Checkout the triggering source SHA
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@1242409711ff5721add51979e9e11e23ebb7e5a4 # v1
+        with:
+          xcode-version: "27.0"
+      - name: Prepare immutable release metadata
+        id: metadata
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          MARKETING_VERSION_OVERRIDE: ${{ inputs.marketing_version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${SOURCE_SHA}"
+          if [ -n "${MARKETING_VERSION_OVERRIDE}" ]; then
+            .github/scripts/prepare-release-metadata.sh --channel stable \
+              --source-sha "${SOURCE_SHA}" --run-id "${RUN_ID}" --output release-metadata.json \
+              --marketing-version "${MARKETING_VERSION_OVERRIDE}"
+          else
+            .github/scripts/prepare-release-metadata.sh --channel stable \
+              --source-sha "${SOURCE_SHA}" --run-id "${RUN_ID}" --output release-metadata.json
+          fi
+      - name: Upload immutable release metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-metadata-${{ github.run_id }}
+          path: release-metadata.json
+          retention-days: 14
+          if-no-files-found: error
+
+  build:
+    needs: prepare
+    runs-on: xcode-27
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        arch: [arm64, x86_64]
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+      DERIVED_DATA_PATH: DerivedData/${{ matrix.arch }}
+      SOURCE_PACKAGES_PATH: SourcePackages/${{ matrix.arch }}
+      ARCHIVE_DIR: temp
+    steps:
+      - name: Checkout the prepared source SHA
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 1
+      - name: Download immutable release metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata-${{ github.run_id }}
+          path: release-input
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@1242409711ff5721add51979e9e11e23ebb7e5a4 # v1
+        with:
+          xcode-version: "27.0"
+      - name: Verify source and inject the prepared version
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ needs.prepare.outputs.source_sha }}"
+          .github/scripts/inject-lumicode-version.sh release-input/release-metadata.json
+          changed="$(git diff --name-only)"
+          test "${changed}" = $'LumiApp/Config/LumiCode-Debug.xcconfig\nLumiApp/Config/LumiCode-Release.xcconfig'
+      - name: Compute exact dependency cache key
+        id: cache-key
+        run: |
+          set -euo pipefail
+          expected_main=$(python3 -c 'import json; print(json.load(open("release-input/release-metadata.json"))["lock_hashes"]["main"])')
+          actual_main=$(shasum -a 256 LumiCode.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | awk '{print $1}')
+          test "${expected_main}" = "${actual_main}"
+          toolchain="$(xcodebuild -version | shasum -a 256 | cut -c1-16)-sdk$(xcrun --sdk macosx --show-sdk-version)"
+          echo "value=release-spm-v3-${toolchain}-${TARGET_ARCH}-${expected_main}" >> "$GITHUB_OUTPUT"
+      - name: Restore exact Xcode package cache
+        id: xcode-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.SOURCE_PACKAGES_PATH }}
+          key: ${{ steps.cache-key.outputs.value }}-xcode
+      - name: Strictly resolve locked dependencies
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.xcode-cache.outputs.cache-hit }}" = "true" ]; then
+            .github/scripts/resolve-ci-packages.sh LumiCode.xcodeproj LumiCode "${SOURCE_PACKAGES_PATH}" \
+              --derived-data-path "${DERIVED_DATA_PATH}" --cache-hit
+          else
+            .github/scripts/resolve-ci-packages.sh LumiCode.xcodeproj LumiCode "${SOURCE_PACKAGES_PATH}" \
+              --derived-data-path "${DERIVED_DATA_PATH}"
+          fi
+      - name: Save complete Xcode package cache
+        if: steps.xcode-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.SOURCE_PACKAGES_PATH }}
+          key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
+      - name: Archive exactly one architecture
+        env:
+          DEVELOPMENT_TEAM: Y6HZ9JJYV6
+        run: .github/scripts/archive-lumicode.sh "${TARGET_ARCH}" "${DEVELOPMENT_TEAM}"
+      - name: Verify and package the architecture archive
+        run: |
+          set -euo pipefail
+          .github/scripts/package-release-archive.sh "temp/LumiCode-${TARGET_ARCH}.xcarchive" \
+            "${TARGET_ARCH}" release-input/release-metadata.json "release-archive-${TARGET_ARCH}"
+      - name: Upload architecture archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-archive-${{ github.run_id }}-${{ needs.prepare.outputs.build_number }}-${{ matrix.arch }}
+          path: release-archive-${{ matrix.arch }}/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload architecture diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build-diagnostics-${{ github.run_id }}-${{ matrix.arch }}
+          path: |
+            temp/archive-${{ matrix.arch }}.log
+            temp/results-${{ matrix.arch }}.xcresult
+          retention-days: 14
+          if-no-files-found: warn
+
+  publish:
+    needs: [prepare, build]
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      RELEASE_METADATA: release-input/release-metadata.json
+      FINAL_ASSETS: final-assets
+      RESTORED_ARCHIVES: restored-archives
+      ENTITLEMENTS_PATH: LumiApp/LumiCode.entitlements
+    steps:
+      - name: Checkout the prepared source SHA
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 0
+      - name: Download immutable release metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata-${{ github.run_id }}
+          path: release-input
+      - name: Try to restore an existing final-assets recovery bundle
+        id: recovery-download
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: final-assets-${{ github.run_id }}-${{ needs.prepare.outputs.build_number }}
+          path: final-assets
+      - name: Validate recovery state
+        id: recovery
+        run: |
+          set -euo pipefail
+          if [ -f "${FINAL_ASSETS}/final-assets-manifest.json" ]; then
+            .github/scripts/verify-final-assets.py "${RELEASE_METADATA}" "${FINAL_ASSETS}" "${FINAL_ASSETS}/final-assets-manifest.json"
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf "${FINAL_ASSETS}"
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download arm64 archive
+        if: steps.recovery.outputs.reuse != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-archive-${{ github.run_id }}-${{ needs.prepare.outputs.build_number }}-arm64
+          path: incoming/arm64
+      - name: Download x86_64 archive
+        if: steps.recovery.outputs.reuse != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-archive-${{ github.run_id }}-${{ needs.prepare.outputs.build_number }}-x86_64
+          path: incoming/x86_64
+      - name: Setup Xcode
+        if: steps.recovery.outputs.reuse != 'true'
+        uses: maxim-lobanov/setup-xcode@1242409711ff5721add51979e9e11e23ebb7e5a4 # v1
+        with:
+          xcode-version: "27.0"
+      - name: Verify and restore both build artifacts
+        if: steps.recovery.outputs.reuse != 'true'
+        run: .github/scripts/verify-release-inputs.py "${RELEASE_METADATA}" incoming "${RESTORED_ARCHIVES}"
+      - name: Setup macOS signing
+        id: signing
+        if: steps.recovery.outputs.reuse != 'true'
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          BUILD_CERTIFICATE_P12_PASSWORD: ${{ secrets.BUILD_CERTIFICATE_P12_PASSWORD }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          source .github/scripts/setup-macos-signing.sh
+          echo "signing_identity=${SIGNING_IDENTITY}" >> "$GITHUB_OUTPUT"
+          echo "api_key_path=${API_KEY_PATH}" >> "$GITHUB_OUTPUT"
+      - name: Sign restored applications
+        if: steps.recovery.outputs.reuse != 'true'
+        env:
+          SIGNING_IDENTITY: ${{ steps.signing.outputs.signing_identity }}
+        run: |
+          set -euo pipefail
+          for arch in arm64 x86_64; do
+            source_app="${RESTORED_ARCHIVES}/LumiCode-${arch}.xcarchive/Products/Applications/LumiCode.app"
+            signed_app="temp/LumiCode-${arch}.app"
+            rm -rf "${signed_app}"; ditto "${source_app}" "${signed_app}"
+            .github/scripts/sign_app.sh "${signed_app}" "${SIGNING_IDENTITY}" "${ENTITLEMENTS_PATH}"
+            test "$(lipo -archs "${signed_app}/Contents/MacOS/LumiCode" | xargs)" = "${arch}"
+          done
+      - name: Create uniquely named DMGs
+        if: steps.recovery.outputs.reuse != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${FINAL_ASSETS}"; cp "${RELEASE_METADATA}" "${FINAL_ASSETS}/release-metadata.json"
+          for arch in arm64 x86_64; do
+            filename=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dmg_filenames"][sys.argv[2]])' "${RELEASE_METADATA}" "${arch}")
+            .github/scripts/create-designed-dmg.sh "temp/LumiCode-${arch}.app" "${FINAL_ASSETS}/${filename}" \
+              "LumiCode-${arch}" .github/dmg/LumiCode-dmg-background.png LumiCode
+          done
+      - name: Sign disk images
+        if: steps.recovery.outputs.reuse != 'true'
+        env:
+          SIGNING_IDENTITY: ${{ steps.signing.outputs.signing_identity }}
+        run: |
+          set -euo pipefail
+          for arch in arm64 x86_64; do
+            filename=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dmg_filenames"][sys.argv[2]])' "${RELEASE_METADATA}" "${arch}")
+            .github/scripts/sign-dmg.sh "${FINAL_ASSETS}/${filename}" "${SIGNING_IDENTITY}"
+          done
+      - name: Submit DMGs for notarization
+        if: steps.recovery.outputs.reuse != 'true'
+        env:
+          API_KEY_PATH: ${{ steps.signing.outputs.api_key_path }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          for arch in arm64 x86_64; do
+            filename=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dmg_filenames"][sys.argv[2]])' "${RELEASE_METADATA}" "${arch}")
+            .github/scripts/notarize-dmg.sh "${FINAL_ASSETS}/${filename}" "${arch}" "notary-records/${arch}.json"
+          done
+      - name: Wait for notarization, staple, and validate DMGs
+        if: steps.recovery.outputs.reuse != 'true'
+        env:
+          FINAL_ASSETS: ${{ env.FINAL_ASSETS }}
+          API_KEY_PATH: ${{ steps.signing.outputs.api_key_path }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          .github/scripts/wait-notarization.sh notary-records
+      - name: Prepare release notes and dSYMs
+        if: steps.recovery.outputs.reuse != 'true'
+        run: |
+          set -euo pipefail
+          tag='${{ needs.prepare.outputs.tag }}'
+          sha='${{ needs.prepare.outputs.source_sha }}'
+          previous='${{ needs.prepare.outputs.previous_tag }}'
+          version='${{ needs.prepare.outputs.marketing_version }}'
+          arm64_dmg=$(python3 -c 'import json; print(json.load(open("release-input/release-metadata.json"))["dmg_filenames"]["arm64"])')
+          x64_dmg=$(python3 -c 'import json; print(json.load(open("release-input/release-metadata.json"))["dmg_filenames"]["x86_64"])')
+          if git rev-parse -q --verify "refs/tags/v${previous}^{commit}" >/dev/null 2>&1; then
+            changes=$(git log "v${previous}..${sha}" --no-merges --pretty=format:'- %s' | grep -Ev '^- (ci|chore|build|style|test|docs)(\(|:)' | sort -u | sed -n '1,20p') || true
+          else
+            changes='- Initial 1.0 release: left file tree, right editor tabs, Tree-sitter syntax highlighting for nine languages, and folder/file opening.'
+          fi
+          [ -n "${changes}" ] || changes='- Maintenance and stability improvements'
+          {
+            printf '## LumiCode %s\n\n' "${version}"
+            printf 'A minimal macOS code editor: file tree on the left, code with syntax highlighting on the right.\n\n'
+            printf '### Downloads\n\n'
+            printf -- '- **Apple Silicon (arm64)**: `%s`\n' "${arm64_dmg}"
+            printf -- '- **Intel (x86_64)**: `%s`\n\n' "${x64_dmg}"
+            printf '### Changes\n\n%s\n' "${changes}"
+          } > "${FINAL_ASSETS}/changelog.md"
+          for arch in arm64 x86_64; do
+            filename=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dsym_filenames"][sys.argv[2]])' "${RELEASE_METADATA}" "${arch}")
+            test -d "${RESTORED_ARCHIVES}/LumiCode-${arch}.xcarchive/dSYMs"
+            (cd "${RESTORED_ARCHIVES}/LumiCode-${arch}.xcarchive/dSYMs" && zip -qry "$GITHUB_WORKSPACE/${FINAL_ASSETS}/${filename}" .)
+          done
+      - name: Create immutable final-assets manifest
+        if: steps.recovery.outputs.reuse != 'true'
+        run: |
+          .github/scripts/create-final-assets-manifest.py "${RELEASE_METADATA}" "${FINAL_ASSETS}" "${FINAL_ASSETS}/final-assets-manifest.json" --notary-dir notary-records
+          .github/scripts/verify-final-assets.py "${RELEASE_METADATA}" "${FINAL_ASSETS}" "${FINAL_ASSETS}/final-assets-manifest.json"
+      - name: Save final-assets recovery artifact before publication
+        if: steps.recovery.outputs.reuse != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: final-assets-${{ github.run_id }}-${{ needs.prepare.outputs.build_number }}
+          path: final-assets/
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
+      - name: Create or verify draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag='${{ needs.prepare.outputs.tag }}'; sha='${{ needs.prepare.outputs.source_sha }}'
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            git fetch origin "refs/tags/${tag}:refs/tags/${tag}" 2>/dev/null || true
+            remote_sha=$(git rev-parse "${tag}^{commit}")
+            test "${remote_sha}" = "${sha}" || { echo "Tag ${tag} points to ${remote_sha}, not ${sha}" >&2; exit 1; }
+          else
+            gh release create "${tag}" --draft --target "${sha}" \
+              --title "${tag}" --notes-file "${FINAL_ASSETS}/changelog.md"
+          fi
+          mkdir -p existing-assets
+          for file in "${FINAL_ASSETS}"/*; do
+            name=$(basename "${file}")
+            if gh release view "${tag}" --json assets --jq '.assets[].name' | grep -Fqx "${name}"; then
+              rm -f "existing-assets/${name}"; gh release download "${tag}" --pattern "${name}" --dir existing-assets
+              test "$(shasum -a 256 "${file}" | cut -d' ' -f1)" = "$(shasum -a 256 "existing-assets/${name}" | cut -d' ' -f1)" || exit 1
+            else
+              gh release upload "${tag}" "${file}"
+            fi
+          done
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit '${{ needs.prepare.outputs.tag }}' --draft=false --target '${{ needs.prepare.outputs.source_sha }}' --notes-file "${FINAL_ASSETS}/changelog.md"
+      - name: Clean signing credentials
+        if: always()
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          security delete-keychain "${RUNNER_TEMP}/app-signing.keychain-db" 2>/dev/null || true
+          rm -f "${RUNNER_TEMP}/build_certificate.p12" "$HOME/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"

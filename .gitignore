@@ -109,3 +109,6 @@ __pycache__/
 .workbuddy/
 
 .zcode/
+
+# CI archive and release staging directories
+/temp/

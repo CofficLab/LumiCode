@@ -27,6 +27,18 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 
 `RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar, welcome placeholder, footer, and trailing pane disabled.
 
+## Download
+
+Prebuilt, signed, and notarized releases are published on [GitHub Releases](https://github.com/CofficLab/LumiCode/releases). Download the `arm64` disk image for Apple Silicon Macs or `x86_64` for Intel Macs, then drag `LumiCode.app` to **Applications**.
+
+## Automated Releases
+
+`.github/workflows/release.yml` runs on every push to `main` (and can also be triggered manually via **Actions → Release → Run workflow**, with an optional semantic version override):
+
+1. **`prepare`** computes an immutable `release-metadata.json` (semantic version from Conventional Commits or the Xcode config, build number, and `v<version>` tag).
+2. **`build`** produces separate single-architecture Release archives for `arm64` and `x86_64` without publishing credentials.
+3. **`publish`** verifies and restores both archives, signs them with Developer ID (hardened runtime), builds branded DMGs, notarizes and staples them with Apple, and publishes a GitHub Release with both DMGs and their dSYM bundles. Failed runs can be re-run safely because the draft release is only published once all assets pass verification.
+
 ## Requirements
 
 - macOS 14.0 or later
