@@ -1,0 +1,293 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    {
+      "name": "Debug",
+      "file": "Project-Debug.xcconfig"
+    },
+    {
+      "name": "Release",
+      "file": "Project-Release.xcconfig"
+    }
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+      "en",
+      "zh-Hans",
+      "zh-Hant"
+    ]
+  },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "Packages/KitEditorLanguageRuntime"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginCodeEditor"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginCodeEditorHost"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginCodeEditorLanguages"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginProjectFileTree"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginProjectFiles"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginProjects"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/ProviderEditor"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/SwiftTreeSitter"
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiFactory.git",
+      "version": {
+        "up-to-next-major-version": "1.11.0"
+      }
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiKernel.git",
+      "version": {
+        "up-to-next-major-version": "1.1.1"
+      }
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiPluginRootView.git",
+      "version": {
+        "up-to-next-major-version": "1.3.5"
+      }
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiProviders.git",
+      "version": {
+        "up-to-next-major-version": "1.29.0"
+      }
+    }
+  ],
+  "files": [
+    {
+      "kind": "folder",
+      "path": "LumiApp",
+      "target-membership": [
+        "LumiCode"
+      ],
+      "membership-exceptions": [
+        {
+          "target": "LumiCode",
+          "exclusions": [
+            "LumiCode-Info.plist"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "folder",
+      "path": "LumiCodeTests",
+      "target-membership": [
+        "LumiCodeTests"
+      ]
+    },
+    {
+      "path": "<PRODUCTS>/LumiCode.app",
+      "id": "F53C49142F1A42EC00929321",
+      "type": "wrapper.application",
+      "index": false
+    },
+    {
+      "path": "<PRODUCTS>/LumiCodeTests.xctest",
+      "id": "UT0000000000000000000003",
+      "type": "wrapper.cfbundle",
+      "index": false
+    },
+    {
+      "kind": "group",
+      "name": "Frameworks"
+    },
+    {
+      "path": "LumiApp/Config/Project-Debug.xcconfig",
+      "index": true
+    },
+    {
+      "path": "LumiApp/Config/Project-Release.xcconfig",
+      "index": true
+    },
+    {
+      "path": "LumiApp/Config/LumiCode-Debug.xcconfig",
+      "index": true
+    },
+    {
+      "path": "LumiApp/Config/LumiCode-Release.xcconfig",
+      "index": true
+    }
+  ],
+  "targets": [
+    {
+      "name": "LumiCode",
+      "id": "F54F8C7D2F1A3B6500AABB2A",
+      "product": "LumiCode.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        {
+          "name": "Debug",
+          "file": "LumiCode-Debug.xcconfig"
+        },
+        {
+          "name": "Release",
+          "file": "LumiCode-Release.xcconfig"
+        }
+      ],
+      "dependencies": [],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources"
+      ],
+      "package-product-members": [
+        {
+          "package": "LumiFactory",
+          "product-name": "LumiFactory",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiKernel",
+          "product-name": "KernelCore",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiProviders",
+          "product-name": "ProviderProject",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiProviders",
+          "product-name": "ProviderContentView",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiProviders",
+          "product-name": "ProviderRailView",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiProviders",
+          "product-name": "ProviderRootView",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiPluginRootView",
+          "product-name": "WorkbenchRootView",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginProjects",
+          "product-name": "PluginProjects",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginProjectFileTree",
+          "product-name": "PluginProjectFileTree",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginProjectFiles",
+          "product-name": "PluginProjectFiles",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginCodeEditorHost",
+          "product-name": "PluginCodeEditorHost",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginCodeEditorLanguages",
+          "product-name": "PluginCodeEditorLanguages",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginCodeEditor",
+          "product-name": "PluginCodeEditor",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        }
+      ]
+    },
+    {
+      "name": "LumiCodeTests",
+      "id": "UT0000000000000000000003",
+      "product": "LumiCodeTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "LumiCode",
+      "dependencies": [
+        "LumiCode"
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources"
+      ],
+      "package-product-members": [],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "CODE_SIGN_STYLE": "Automatic",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "MACOSX_DEPLOYMENT_TARGET": "14.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.coffic.lumicode.tests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SUPPORTED_PLATFORMS": "macosx",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/LumiCode.app/Contents/MacOS/LumiCode",
+        "SWIFT_INCLUDE_PATHS": "$(inherited) $(BUILT_PRODUCTS_DIR)"
+      }
+    }
+  ],
+  "products-group": [],
+  "last-upgrade": "26.2",
+  "last-swift-update": "26.2"
+}
