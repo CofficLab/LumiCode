@@ -2,12 +2,16 @@ import AppKit
 import Foundation
 import KernelCore
 import LumiFactory
+import LumiThemePack
 import PluginProjectFileTree
 import ProviderContentView
 import ProviderEditor
 import ProviderProject
 import ProviderRailView
 import ProviderRootView
+import ProviderSettingView
+import ProviderTheme
+import ProviderToolbar
 import SwiftTreeSitter
 import SwiftUI
 import XCTest
@@ -88,6 +92,10 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertFalse(manifest.features.suppressesMainWindowOnLaunch)
         XCTAssertNotNil(manifest.makeLoadingBrandOverlay)
         XCTAssertNotNil(manifest.makeRootViewProvider)
+        XCTAssertFalse(manifest.identity.settingsWindowID.isEmpty)
+        XCTAssertEqual(manifest.identity.settingsWindowDefaultSize.width, 960)
+        XCTAssertEqual(manifest.theme.storageDirectoryName, "ThemeManager")
+        XCTAssertEqual(Set(LumiCodeAssembly.catalogThemeIDs), Set(LumiThemeCatalog.all.map(\.id)))
     }
 
     func testUnitTestHostManifestDoesNotOpenWindowsOrBootEditorPlugins() {
@@ -108,7 +116,7 @@ final class LumiCodeTests: XCTestCase {
 
     // MARK: - Kernel Boot & Layout Providers
 
-    func testBootedKernelInstallsFileTreeRailAndEditorContentWithoutChatOrToolbar() async throws {
+    func testBootedKernelInstallsFileTreeRailToolbarAndEditorContent() async throws {
         let (_, kernel) = try await bootIsolatedKernel()
 
         XCTAssertNotNil(kernel.resolveProvider((any ProjectProviding).self))
@@ -127,7 +135,124 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertNotNil(root.view(for: .rail) ?? root.view(for: .content))
         XCTAssertTrue(root.isContentFooterViewHidden)
         XCTAssertNil(root.trailingPane)
-        XCTAssertNil(root.view(for: .toolbar))
+        XCTAssertNotNil(root.view(for: .toolbar), "workbench toolbar must be installed for the top-right settings button")
+    }
+
+    // MARK: - Settings Window & Theme System
+
+    func testSettingsProviderExposesAppearanceAndProjectsEntriesAndRendersOffscreen() async throws {
+        let (_, kernel) = try await bootIsolatedKernel()
+        let settings = try XCTUnwrap(kernel.resolveProvider((any SettingViewProviding).self))
+
+        XCTAssertFalse(settings is DefaultSettingViewProviding, "PluginSettingView must replace the baseline settings provider")
+
+        let orders = settings.entries.map(\.order)
+        XCTAssertEqual(orders, orders.sorted(), "settings entries should be ordered")
+        XCTAssertTrue(settings.entries.contains(where: { $0.id == "appearance" && $0.systemImage != nil }))
+        let projectsEntryID = "com.coffic.lumi.plugin.projects.settings"
+        XCTAssertTrue(settings.entries.contains(where: { $0.id == projectsEntryID }))
+        XCTAssertEqual(settings.selectedEntryID, "appearance", "appearance (order 2) is the first settings entry")
+
+        settings.selectEntry(id: projectsEntryID)
+        XCTAssertEqual(settings.selectedEntryID, projectsEntryID)
+        settings.selectEntry(id: "appearance")
+        XCTAssertEqual(settings.selectedEntryID, "appearance")
+
+        let hostingView = NSHostingView(
+            rootView: AnyView(settings.makeSettingView().frame(width: 960, height: 560))
+        )
+        hostingView.frame = NSRect(x: 0, y: 0, width: 960, height: 560)
+        hostingView.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        hostingView.layoutSubtreeIfNeeded()
+        XCTAssertEqual(hostingView.bounds.size.width, 960)
+        hostingView.removeFromSuperview()
+    }
+
+    func testThemeCatalogProvidesAll34SelectableThemesAndSelectionPersistsToStorage() async throws {
+        let (_, kernel) = try await bootIsolatedKernel()
+        let theme = try XCTUnwrap(kernel.resolveProvider((any ThemeProviding).self))
+        let defaultTheme = try XCTUnwrap(theme as? DefaultThemeProviding)
+
+        let storageDir = makeTempDirectory("LumiCodeThemeStorage")
+        defaultTheme.setStorageDirectory(storageDir)
+        let plistURL = storageDir.appendingPathComponent("theme-selection.plist")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path))
+
+        let themeIDs = theme.themes.map(\.id)
+        XCTAssertEqual(Set(themeIDs).count, themeIDs.count, "registered theme IDs must be unique")
+        XCTAssertEqual(LumiThemeContract.selectableThemeCount, 34)
+        XCTAssertTrue(
+            Set(LumiThemeContract.selectableThemeIDs).isSubset(of: Set(themeIDs)),
+            "all 34 Lumi selectable themes (31 catalog + 3 builtin) must be registered"
+        )
+
+        final class SelectionEvents {
+            var themeIDs: [String] = []
+        }
+        let events = SelectionEvents()
+        let handle = theme.addObserver { event in
+            if case .selectionChanged(let id) = event, let id {
+                events.themeIDs.append(id)
+            }
+        }
+        defer { handle.cancel() }
+
+        let target = try XCTUnwrap(
+            LumiThemeCatalog.all.first(where: { $0.id != theme.selectedThemeId && themeIDs.contains($0.id) })
+        )
+        try theme.selectTheme(id: target.id)
+
+        XCTAssertEqual(theme.selectedThemeId, target.id)
+        XCTAssertEqual(theme.selectedTheme?.id, target.id)
+        XCTAssertTrue(events.themeIDs.contains(target.id), "selectionChanged event must be emitted for editor/chrome theme bridges")
+
+        let persisted = await waitUntil {
+            guard let data = try? Data(contentsOf: plistURL),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
+            else { return false }
+            return plist["selectedThemeID"] == target.id
+        }
+        XCTAssertTrue(persisted, "selected theme must be persisted to theme-selection.plist")
+
+        XCTAssertThrowsError(try theme.selectTheme(id: "nonexistent-theme-id"))
+        XCTAssertEqual(theme.selectedThemeId, target.id)
+    }
+
+    func testTopRightSettingsToolbarItemPostsOpenSettingsNotification() async throws {
+        let (_, kernel) = try await bootIsolatedKernel()
+        let toolbar = try XCTUnwrap(kernel.resolveProvider((any ToolbarProviding).self))
+
+        XCTAssertTrue(toolbar.visibleCategories.contains(.global))
+        let item = try XCTUnwrap(toolbar.visibleToolbarItems.first(where: { $0.id == SettingsToolbarPlugin.toolbarItemID }))
+        XCTAssertEqual(item.title, "Settings")
+        XCTAssertEqual(item.placement, .trailing)
+        XCTAssertEqual(item.category, .global)
+
+        let trailingItems = toolbar.visibleToolbarItems
+            .filter { $0.placement == .trailing }
+            .sorted { $0.order < $1.order }
+        XCTAssertEqual(trailingItems.last?.id, item.id, "settings button must sit at the far right of the toolbar")
+
+        XCTAssertEqual(SettingsToolbarPlugin.openSettingsNotificationName, SettingViewNavigation.openSettingsNotification)
+        let opened = expectation(description: "openSettings notification posted")
+        let token = NotificationCenter.default.addObserver(
+            forName: SettingsToolbarPlugin.openSettingsNotificationName,
+            object: nil,
+            queue: nil
+        ) { _ in
+            opened.fulfill()
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        SettingsToolbarPlugin.postOpenSettings()
+        await fulfillment(of: [opened], timeout: 1.0)
+
+        let hostingView = NSHostingView(rootView: item.makeView().frame(width: 44, height: 44))
+        hostingView.frame = NSRect(x: 0, y: 0, width: 44, height: 44)
+        hostingView.layoutSubtreeIfNeeded()
+        XCTAssertEqual(hostingView.bounds.size.width, 44)
+        hostingView.removeFromSuperview()
     }
 
     // MARK: - Project, File Tree Selection & Editor Document Sync

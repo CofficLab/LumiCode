@@ -2,19 +2,21 @@
 
 A minimal, native macOS code editor built on Lumi's `LumiFactory` plugin architecture.
 
-LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, and Tree-sitter syntax highlighting. There is no chat panel, AI agent, activity bar, toolbar, bottom panel, or status bar item.
+LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, and Tree-sitter syntax highlighting, plus a native Settings window and Lumi's theme system. There is no chat panel, AI agent, activity bar, bottom panel, or status bar item.
 
 ## Features
 
 - **Left file tree**: Browse the opened folder's directory tree (`explorer` rail tab).
 - **Code editor with tabs**: Open and switch between source files in the main content area.
 - **Tree-sitter syntax highlighting**: Built-in grammars and highlight queries for Swift, JavaScript, TypeScript, TSX, JSON, Markdown, Python, Shell, and YAML.
+- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with Appearance and Projects pages.
+- **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted.
 - **Flexible opening**: Open a folder via **Open Folder…** (`⌘O`), or open folders and source files from Finder / Dock (external files automatically switch to their containing folder when needed).
 - **Isolated storage**: Uses its own application data directory, separate from Lumi and other sibling apps.
 
 ## Architecture
 
-The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and exactly six plugins:
+The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and ten plugins:
 
 | Plugin | Responsibility |
 | --- | --- |
@@ -24,8 +26,12 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `ProjectFileTreePlugin` | File tree rail tab (`explorer`) |
 | `ProjectFilesPlugin` | Open-file management and document lifecycle |
 | `CodeEditorPlugin` | Workbench view, project-to-editor synchronization, and theme bridging |
+| `PluginSettingView` | Settings window shell and sidebar (`SettingViewProviding`) |
+| `SettingViewHostPlugin` | Keeps the settings provider registered as a host provider |
+| `ThemePackPlugin` | Lumi theme catalog, Appearance settings page, and theme registration |
+| `SettingsToolbarPlugin` | Settings gear button at the trailing end of the toolbar (opens the settings window via `lumi.openSettings`) |
 
-`RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar, welcome placeholder, footer, and trailing pane disabled.
+`RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar enabled and the welcome placeholder, footer, and trailing pane disabled. `LumiFactory` provides the Settings window scene, `⌘,` shortcut, theme synchronization, and editor theme observer.
 
 ## Download
 

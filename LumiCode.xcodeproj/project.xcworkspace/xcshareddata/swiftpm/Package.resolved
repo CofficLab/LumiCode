@@ -1,5 +1,5 @@
 {
-  "originHash" : "2d68977772b6469bc42a0395f0b841d5ca6e424ac76626126c5f95a26211bf12",
+  "originHash" : "3c288d3154b3f8f19924c4d4870e325fb0808be524805b02a996150ce6cbde51",
   "pins" : [
     {
       "identity" : "fseventswrapper",
@@ -125,6 +125,24 @@
       "state" : {
         "revision" : "c91d04e286c0ad67b5629f0cefa7af13e97b7f16",
         "version" : "1.3.5"
+      }
+    },
+    {
+      "identity" : "lumipluginsettingview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lumi-softworks/LumiPluginSettingView.git",
+      "state" : {
+        "revision" : "7f5b8143a0056fefd0d0fb6e47e940be844b764f",
+        "version" : "1.0.7"
+      }
+    },
+    {
+      "identity" : "lumipluginthemepack",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lumi-softworks/LumiPluginThemePack.git",
+      "state" : {
+        "revision" : "a5bb980c35c76e622fc484e1268712c1fb89882c",
+        "version" : "1.2.5"
       }
     },
     {

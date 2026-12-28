@@ -1,16 +1,21 @@
 import AppKit
 import KernelCore
 import LumiFactory
+import LumiThemePack
 import PluginCodeEditor
 import PluginCodeEditorHost
 import PluginCodeEditorLanguages
 import PluginProjectFileTree
 import PluginProjectFiles
 import PluginProjects
+import PluginSettingView
+import PluginThemePack
 import ProviderContentView
 import ProviderProject
 import ProviderRailView
 import ProviderRootView
+import ProviderSettingView
+import ProviderTheme
 import SwiftUI
 import WorkbenchRootView
 
@@ -97,27 +102,39 @@ enum LumiCodeAssembly {
         "com.coffic.lumi.plugin.project-file-tree",
         "com.coffic.lumi.plugin.project-files",
         "com.coffic.lumi.plugin.code-editor",
+        "com.coffic.lumicode.plugin.setting-view",
+        "com.coffic.lumi.plugin.setting-view-host",
+        "com.coffic.lumicode.plugin.theme-pack",
+        "com.coffic.lumicode.plugin.toolbar-settings",
     ]
+
+    static let catalogThemeIDs: [String] = LumiThemeCatalog.all.map(\.id)
 
     static func makeManifest(dataRootDirectory: URL? = nil) -> HostManifest {
         Factory.app("LumiCode")
             .identity { identity in
                 identity.mainWindowDefaultSize = CGSize(width: 1280, height: 820)
                 identity.mainWindowMinimumSize = CGSize(width: 720, height: 480)
+                identity.settingsWindowDefaultSize = CGSize(width: 960, height: 560)
             }
             .storage { storage in
                 if let dataRootDirectory {
                     storage.dataRootDirectoryOverride = { dataRootDirectory }
                 }
             }
+            .theme { theme in
+                theme.catalogThemeIDs = catalogThemeIDs
+                theme.storageDirectoryName = "ThemeManager"
+            }
             .workbenchLayout(
                 WorkbenchLayoutConfiguration(
-                    showsToolbar: false,
+                    showsToolbar: true,
                     showsWelcomePlaceholder: false,
                     usesThemeBackground: true,
                     usesMystiqueBackground: false
                 )
             )
+            .addToolbar()
             .addRail()
             .addContent()
             .plugins {
@@ -128,6 +145,10 @@ enum LumiCodeAssembly {
                     ProjectFileTreePlugin(),
                     ProjectFilesPlugin(),
                     CodeEditorPlugin(),
+                    PluginSettingView(id: "com.coffic.lumicode.plugin.setting-view"),
+                    SettingViewHostPlugin(),
+                    ThemePackPlugin(id: "com.coffic.lumicode.plugin.theme-pack"),
+                    SettingsToolbarPlugin(),
                 ]
             }
             .onRegisterProviders { kernel in
