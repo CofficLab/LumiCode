@@ -104,6 +104,7 @@ enum LumiCodeAssembly {
         "com.coffic.lumi.plugin.code-editor",
         "com.coffic.lumicode.plugin.setting-view",
         "com.coffic.lumi.plugin.setting-view-host",
+        "com.coffic.lumicode.plugin.setting-general",
         "com.coffic.lumicode.plugin.theme-pack",
         "com.coffic.lumicode.plugin.toolbar-settings",
     ]
@@ -147,6 +148,7 @@ enum LumiCodeAssembly {
                     CodeEditorPlugin(),
                     PluginSettingView(id: "com.coffic.lumicode.plugin.setting-view"),
                     SettingViewHostPlugin(),
+                    GeneralSettingsPlugin(),
                     ThemePackPlugin(id: "com.coffic.lumicode.plugin.theme-pack"),
                     SettingsToolbarPlugin(),
                 ]
@@ -161,6 +163,7 @@ enum LumiCodeAssembly {
                     .activateTab(id: ProjectFileTreePlugin.railTabID)
                 kernel.resolveProvider((any RootViewProviding).self)?
                     .setContentFooterViewHidden(true)
+                AppUpdateController.shared.start()
             }
             .mainView { kernel in
                 HostMainView.shell(kernel: kernel)
@@ -168,6 +171,9 @@ enum LumiCodeAssembly {
             .loadingBrandOverlay { AnyView(LumiCodeLoadingBrandMark()) }
             .features { features in
                 features.showsSettingsToolbarButton = false
+                features.checkForUpdates = {
+                    AppUpdateController.shared.checkForUpdates()
+                }
                 features.openExternalPath = { kernel, url in
                     LumiCodeExternalPaths.open(url, kernel: kernel)
                 }

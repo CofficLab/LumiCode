@@ -40,6 +40,7 @@ def main() -> int:
 
     required = [release["dmg_filenames"][a] for a in ARCHES]
     required += [release["dsym_filenames"][a] for a in ARCHES]
+    required += [f"appcast-{a}.xml" for a in ARCHES]
     required += ["changelog.md", "release-metadata.json"]
 
     notarizations = {}

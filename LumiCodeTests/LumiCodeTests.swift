@@ -88,6 +88,8 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertTrue(manifest.features.skipsSharedRootViewWiring)
         XCTAssertFalse(manifest.features.appliesWindowContentIdentifiers)
         XCTAssertNotNil(manifest.features.openExternalPath)
+        XCTAssertNotNil(manifest.features.checkForUpdates)
+        XCTAssertTrue(LumiCodeAssembly.pluginIDs.contains("com.coffic.lumicode.plugin.setting-general"))
         XCTAssertTrue(manifest.features.opensMainWindowOnLaunch)
         XCTAssertFalse(manifest.features.suppressesMainWindowOnLaunch)
         XCTAssertNotNil(manifest.makeLoadingBrandOverlay)
@@ -140,7 +142,7 @@ final class LumiCodeTests: XCTestCase {
 
     // MARK: - Settings Window & Theme System
 
-    func testSettingsProviderExposesAppearanceAndProjectsEntriesAndRendersOffscreen() async throws {
+    func testSettingsProviderExposesGeneralAppearanceAndProjectsEntriesAndRendersOffscreen() async throws {
         let (_, kernel) = try await bootIsolatedKernel()
         let settings = try XCTUnwrap(kernel.resolveProvider((any SettingViewProviding).self))
 
@@ -148,15 +150,22 @@ final class LumiCodeTests: XCTestCase {
 
         let orders = settings.entries.map(\.order)
         XCTAssertEqual(orders, orders.sorted(), "settings entries should be ordered")
-        XCTAssertTrue(settings.entries.contains(where: { $0.id == "appearance" && $0.systemImage != nil }))
+        let generalEntry = try XCTUnwrap(settings.entries.first(where: { $0.id == GeneralSettingsPlugin.settingsEntryID }))
+        XCTAssertEqual(generalEntry.title, "General")
+        XCTAssertEqual(generalEntry.order, 1)
+        XCTAssertEqual(generalEntry.systemImage, "gearshape")
+        XCTAssertTrue(settings.entries.contains(where: { $0.id == "appearance" }))
         let projectsEntryID = "com.coffic.lumi.plugin.projects.settings"
         XCTAssertTrue(settings.entries.contains(where: { $0.id == projectsEntryID }))
-        XCTAssertEqual(settings.selectedEntryID, "appearance", "appearance (order 2) is the first settings entry")
+        XCTAssertEqual(settings.entries.first?.id, GeneralSettingsPlugin.settingsEntryID)
+        XCTAssertEqual(settings.selectedEntryID, "general", "General (order 1) is the default settings entry")
 
         settings.selectEntry(id: projectsEntryID)
         XCTAssertEqual(settings.selectedEntryID, projectsEntryID)
         settings.selectEntry(id: "appearance")
         XCTAssertEqual(settings.selectedEntryID, "appearance")
+        settings.selectEntry(id: GeneralSettingsPlugin.settingsEntryID)
+        XCTAssertEqual(settings.selectedEntryID, GeneralSettingsPlugin.settingsEntryID)
 
         let hostingView = NSHostingView(
             rootView: AnyView(settings.makeSettingView().frame(width: 960, height: 560))
@@ -167,6 +176,109 @@ final class LumiCodeTests: XCTestCase {
         hostingView.layoutSubtreeIfNeeded()
         XCTAssertEqual(hostingView.bounds.size.width, 960)
         hostingView.removeFromSuperview()
+
+        let generalHostingView = NSHostingView(rootView: generalEntry.makeDetailView().frame(width: 720, height: 520))
+        generalHostingView.frame = NSRect(x: 0, y: 0, width: 720, height: 520)
+        generalHostingView.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        generalHostingView.layoutSubtreeIfNeeded()
+        XCTAssertEqual(generalHostingView.bounds.size.height, 520)
+        generalHostingView.removeFromSuperview()
+
+        let plugin = GeneralSettingsPlugin()
+        try plugin.onShutdown(kernel: kernel)
+        XCTAssertFalse(settings.entries.contains(where: { $0.id == GeneralSettingsPlugin.settingsEntryID }))
+        try plugin.onBoot(kernel: kernel)
+        XCTAssertTrue(settings.entries.contains(where: { $0.id == GeneralSettingsPlugin.settingsEntryID }))
+    }
+
+    // MARK: - Software Updates (Sparkle, Stable only)
+
+    func testAppUpdateFeedURLIsPerArchitectureOnGitHubReleases() {
+        let armURL = AppUpdateController.feedURL(forArchitecture: "arm64")
+        let x86URL = AppUpdateController.feedURL(forArchitecture: "x86_64")
+        XCTAssertEqual(
+            armURL.absoluteString,
+            "https://github.com/CofficLab/LumiCode/releases/latest/download/appcast-arm64.xml"
+        )
+        XCTAssertEqual(
+            x86URL.absoluteString,
+            "https://github.com/CofficLab/LumiCode/releases/latest/download/appcast-x86_64.xml"
+        )
+        XCTAssertNotEqual(armURL, x86URL)
+        XCTAssertEqual(AppUpdateController.currentArchitecture == "arm64" || AppUpdateController.currentArchitecture == "x86_64", true)
+        XCTAssertEqual(AppUpdateController.currentFeedURL, AppUpdateController.feedURL(forArchitecture: AppUpdateController.currentArchitecture))
+    }
+
+    func testAppUpdateControllerDoesNotStartSparkleDuringUnitTestsAndHonorsStubs() {
+        let controller = AppUpdateController()
+        controller.unitTestsOverride = true
+
+        var initCount = 0
+        controller.updaterInitializationStub = { initCount += 1 }
+        controller.start()
+        XCTAssertNil(controller.updaterController, "updater must never be created when unitTestsOverride is true")
+        XCTAssertEqual(initCount, 0)
+
+        controller.ensureUpdaterInitialized()
+        XCTAssertNil(controller.updaterController)
+        XCTAssertEqual(initCount, 1, "initialization stub is recorded without touching Sparkle")
+
+        var checkCount = 0
+        controller.sparkleCheckStub = { checkCount += 1 }
+        controller.checkForUpdates()
+        XCTAssertEqual(checkCount, 1)
+        XCTAssertNil(controller.updaterController)
+
+        let stubPriorityController = AppUpdateController()
+        stubPriorityController.unitTestsOverride = true
+        stubPriorityController.sparkleCheckStub = { checkCount += 1 }
+        stubPriorityController.checkForUpdates()
+        XCTAssertEqual(checkCount, 2, "sparkleCheckStub takes priority without creating Sparkle")
+        XCTAssertNil(stubPriorityController.updaterController)
+
+        let guardController = AppUpdateController()
+        guardController.unitTestsOverride = true
+        guardController.sparkleCheckStub = nil
+        guardController.checkForUpdates()
+        XCTAssertNil(guardController.updaterController)
+    }
+
+    func testManifestCheckForUpdatesFeatureUsesAppUpdateControllerStub() {
+        let shared = AppUpdateController.shared
+        let previousStub = shared.sparkleCheckStub
+        defer { shared.sparkleCheckStub = previousStub }
+
+        var called = 0
+        shared.sparkleCheckStub = { called += 1 }
+        let manifest = LumiCodeAssembly.makeManifest(dataRootDirectory: makeTempDirectory())
+        let check = try? XCTUnwrap(manifest.features.checkForUpdates)
+        check?()
+        XCTAssertEqual(called, 1)
+    }
+
+    func testHostBundleDeclaresSparkleFeedAndPublicKeyAndEmbedsFramework() throws {
+        let bundle = Bundle(for: AppUpdateController.self)
+        XCTAssertEqual(
+            bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
+            AppUpdateController.publicEDKey
+        )
+        XCTAssertEqual(
+            bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String,
+            "https://github.com/CofficLab/LumiCode/releases/latest/download/appcast-arm64.xml"
+        )
+        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "SUEnableAutomaticChecks") as? Bool, true)
+        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "SUAutomaticallyUpdate") as? Bool, true)
+        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "SUEnableInstallerLauncherService") as? Bool, true)
+
+        let appBundleURL = bundle.bundleURL.pathExtension == "app"
+            ? bundle.bundleURL
+            : bundle.bundleURL.deletingLastPathComponent()
+        let sparkFramework = appBundleURL.appendingPathComponent("Contents/Frameworks/Sparkle.framework")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: sparkFramework.path),
+            "Sparkle.framework must be embedded at \(sparkFramework.path)"
+        )
     }
 
     func testThemeCatalogProvidesAll34SelectableThemesAndSelectionPersistsToStorage() async throws {

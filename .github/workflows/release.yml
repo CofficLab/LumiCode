@@ -20,6 +20,7 @@ env:
   APP_NAME: LumiCode
   DESTINATION: generic/platform=macOS
   REPO_LINK: https://github.com/CofficLab/LumiCode
+  SPARKLE_VERSION: 2.10.1
 
 jobs:
   prepare:
@@ -321,6 +322,36 @@ jobs:
             filename=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dsym_filenames"][sys.argv[2]])' "${RELEASE_METADATA}" "${arch}")
             test -d "${RESTORED_ARCHIVES}/LumiCode-${arch}.xcarchive/dSYMs"
             (cd "${RESTORED_ARCHIVES}/LumiCode-${arch}.xcarchive/dSYMs" && zip -qry "$GITHUB_WORKSPACE/${FINAL_ASSETS}/${filename}" .)
+          done
+      - name: Generate and sign architecture appcasts
+        if: steps.recovery.outputs.reuse != 'true'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag='${{ needs.prepare.outputs.tag }}'
+          download_root=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["download_root"])' "${RELEASE_METADATA}")
+          sparkle_bin="$(.github/scripts/install-sparkle-tools.sh)"
+          notes_file="${RUNNER_TEMP}/release-notes.html"
+          gh api markdown -F text="@${FINAL_ASSETS}/changelog.md" -f mode=gfm > "${notes_file}"
+          test -s "${notes_file}"
+          for arch in arm64 x86_64; do
+            filename=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dmg_filenames"][sys.argv[2]])' "${RELEASE_METADATA}" "${arch}")
+            input_dir="${RUNNER_TEMP}/appcast-input-${arch}"
+            rm -rf "${input_dir}"; mkdir -p "${input_dir}"
+            cp "${FINAL_ASSETS}/${filename}" "${input_dir}/${filename}"
+            printf '%s\n' "${SPARKLE_PRIVATE_KEY}" | "${sparkle_bin}/generate_appcast" --ed-key-file - -o "${input_dir}/appcast.xml" "${input_dir}"
+            .github/scripts/postprocess-sparkle-appcast.py \
+              --raw "${input_dir}/appcast.xml" \
+              --output "${FINAL_ASSETS}/appcast-${arch}.xml" \
+              --dmg "${FINAL_ASSETS}/${filename}" \
+              --arch "${arch}" \
+              --url "${download_root}/${filename}" \
+              --notes-html-file "${notes_file}" \
+              --release-notes-url "${REPO_LINK}/releases/tag/${tag}" \
+              --sign-update "${sparkle_bin}/sign_update"
+            rm -rf "${input_dir}"
           done
       - name: Create immutable final-assets manifest
         if: steps.recovery.outputs.reuse != 'true'
