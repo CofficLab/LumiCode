@@ -4,6 +4,7 @@ import KernelCore
 import LumiFactory
 import LumiThemePack
 import PluginProjectFileTree
+import PluginSettingGeneral
 import ProviderContentView
 import ProviderEditor
 import ProviderProject
@@ -151,8 +152,8 @@ final class LumiCodeTests: XCTestCase {
 
         let orders = settings.entries.map(\.order)
         XCTAssertEqual(orders, orders.sorted(), "settings entries should be ordered")
-        let generalEntry = try XCTUnwrap(settings.entries.first(where: { $0.id == GeneralSettingsPlugin.settingsEntryID }))
-        XCTAssertEqual(generalEntry.title, "General")
+        let generalEntry = try XCTUnwrap(settings.entries.first(where: { $0.id == LumiCodeGeneralSettings.entryID }))
+        XCTAssertFalse(generalEntry.title.isEmpty)
         XCTAssertEqual(generalEntry.order, 1)
         XCTAssertEqual(generalEntry.systemImage, "gearshape")
         XCTAssertTrue(settings.entries.contains(where: { $0.id == "appearance" }))
@@ -162,7 +163,7 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertFalse(pluginManagerEntry.title.isEmpty)
         let projectsEntryID = "com.coffic.lumi.plugin.projects.settings"
         XCTAssertTrue(settings.entries.contains(where: { $0.id == projectsEntryID }))
-        XCTAssertEqual(settings.entries.first?.id, GeneralSettingsPlugin.settingsEntryID)
+        XCTAssertEqual(settings.entries.first?.id, LumiCodeGeneralSettings.entryID)
         XCTAssertEqual(settings.selectedEntryID, "general", "General (order 1) is the default settings entry")
 
         settings.selectEntry(id: projectsEntryID)
@@ -182,8 +183,8 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertEqual(pluginManagerHostingView.bounds.size.height, 520)
         pluginManagerHostingView.removeFromSuperview()
 
-        settings.selectEntry(id: GeneralSettingsPlugin.settingsEntryID)
-        XCTAssertEqual(settings.selectedEntryID, GeneralSettingsPlugin.settingsEntryID)
+        settings.selectEntry(id: LumiCodeGeneralSettings.entryID)
+        XCTAssertEqual(settings.selectedEntryID, LumiCodeGeneralSettings.entryID)
 
         let hostingView = NSHostingView(
             rootView: AnyView(settings.makeSettingView().frame(width: 960, height: 560))
@@ -203,11 +204,11 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertEqual(generalHostingView.bounds.size.height, 520)
         generalHostingView.removeFromSuperview()
 
-        let plugin = GeneralSettingsPlugin()
+        let plugin = try XCTUnwrap(kernel.resolvePlugin(id: LumiCodeGeneralSettings.pluginID) as? SettingGeneralPlugin)
         try plugin.onShutdown(kernel: kernel)
-        XCTAssertFalse(settings.entries.contains(where: { $0.id == GeneralSettingsPlugin.settingsEntryID }))
+        XCTAssertFalse(settings.entries.contains(where: { $0.id == LumiCodeGeneralSettings.entryID }))
         try plugin.onBoot(kernel: kernel)
-        XCTAssertTrue(settings.entries.contains(where: { $0.id == GeneralSettingsPlugin.settingsEntryID }))
+        XCTAssertEqual(settings.entries.filter { $0.id == LumiCodeGeneralSettings.entryID }.count, 1)
     }
 
     // MARK: - Software Updates (Sparkle, Stable only)

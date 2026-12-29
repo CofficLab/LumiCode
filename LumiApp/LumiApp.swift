@@ -10,6 +10,7 @@ import PluginPluginManager
 import PluginProjectFileTree
 import PluginProjectFiles
 import PluginProjects
+import PluginSettingGeneral
 import PluginSettingView
 import PluginThemePack
 import ProviderContentView
@@ -160,7 +161,7 @@ enum LumiCodeAssembly {
                     CodeEditorPlugin(),
                     PluginSettingView(id: "com.coffic.lumicode.plugin.setting-view"),
                     SettingViewHostPlugin(),
-                    GeneralSettingsPlugin(),
+                    SettingGeneralPlugin(configuration: LumiCodeGeneralSettings.configuration),
                     ThemePackPlugin(id: "com.coffic.lumicode.plugin.theme-pack"),
                     SettingsToolbarPlugin(),
                     PluginPluginManager(id: pluginManagerPluginID, entryVisibility: .always),
@@ -184,6 +185,7 @@ enum LumiCodeAssembly {
                 kernel.resolveProvider((any RailViewProviding).self)?
                     .activateTab(id: ProjectFileTreePlugin.railTabID)
                 AppUpdateController.shared.start()
+                GeneralSettingsUpdateBridge.shared.install(kernel: kernel)
             }
             .mainView { kernel in
                 HostMainView.shell(kernel: kernel)

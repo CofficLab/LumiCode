@@ -11,9 +11,9 @@ LumiCode keeps only the essentials: a file tree on the left, the current file on
 - **Bottom terminal panel**: Integrated shell sessions in a bottom panel tab above the editor, **enabled by default**. Click the terminal icon at the top-right of the toolbar (next to Settings) or the chevron in the panel header to collapse/expand it; collapse keeps running shells alive, and clicking the toolbar terminal icon while the Terminal plugin is disabled re-enables it. Terminal sessions start in the current project directory when a folder is open.
 - **Plugin Manager**: Open **Settings → Plugin Manager** (`puzzlepiece.extension` icon) to enable or disable user-configurable plugins (including Terminal). A fresh install starts with Terminal enabled; your choice is persisted per app data directory and restored on next launch.
 - **Tree-sitter syntax highlighting**: Built-in grammars and highlight queries for Swift, JavaScript, TypeScript, TSX, JSON, Markdown, Python, Shell, and YAML.
-- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, Projects, and About pages. The **About** page comes from the shared `LumiPluginAbout` package and lists the project site, privacy policy, terms of service, and other Coffic Lab products.
+- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, Projects, and About pages. Both the **General** page (`LumiPluginSettingGeneral`) and the **About** page (`LumiPluginAbout`, listing the project site, legal links, and other Coffic Lab products) come from shared packages.
 - **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted.
-- **Automatic updates (Stable)**: Built-in [Sparkle](https://sparkle-project.org) updater checks per-architecture Stable appcasts on GitHub Releases, verifies EdDSA signatures and Developer ID code signatures, and installs updates in place. Trigger manually via **LumiCode → Check for Updates…** or **Settings → General**, or toggle automatic background checks there.
+- **Automatic updates (Stable)**: Built-in [Sparkle](https://sparkle-project.org) updater checks per-architecture Stable appcasts on GitHub Releases, verifies EdDSA signatures and Developer ID code signatures, and installs updates in place. Automatic background checks are enabled by default; trigger a manual check via **LumiCode → Check for Updates…** or **Settings → General → Check for Updates**.
 - **Flexible opening**: Open a folder via **Open Folder…** (`⌘O`), or open folders and source files from Finder / Dock (external files automatically switch to their containing folder when needed).
 - **Isolated storage**: Uses its own application data directory, separate from Lumi and other sibling apps.
 
@@ -32,7 +32,7 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `CodeEditorPlugin` | Workbench view, project-to-editor synchronization, and theme bridging |
 | `PluginSettingView` | Settings window shell and sidebar (`SettingViewProviding`) |
 | `SettingViewHostPlugin` | Keeps the settings provider registered as a host provider |
-| `GeneralSettingsPlugin` | General settings page (version/build, Check for Updates, automatic update toggle) |
+| `SettingGeneralPlugin` | General settings page from `LumiPluginSettingGeneral` (`1.4.1`): app bundle/version info and Stable Check for Updates (bridged to Sparkle via `GeneralSettingsUpdateBridge`), with unsupported CLI/manuals/diagnostics/uninstall sections and duplicate menu/website links disabled |
 | `ThemePackPlugin` | Lumi theme catalog, Appearance settings page, and theme registration |
 | `SettingsToolbarPlugin` | Settings gear button at the trailing end of the toolbar (opens the settings window via `lumi.openSettings`) |
 | `PluginPluginManager` | Plugin Manager settings page from `LumiPluginPluginManager` (`1.8.1`), listing and toggling `policy.isConfigurable` plugins |

@@ -59,7 +59,7 @@ final class AboutPluginWiringTests: XCTestCase {
         XCTAssertEqual(entry.systemImage, "info.circle")
         XCTAssertEqual(entry.order, 95)
         XCTAssertEqual(settings.entries.last?.id, "about", "About (order 95) sorts after General, Appearance, Plugin Manager, and Projects")
-        XCTAssertEqual(settings.entries.first?.id, GeneralSettingsPlugin.settingsEntryID, "General must remain the first and default entry")
+        XCTAssertEqual(settings.entries.first?.id, LumiCodeGeneralSettings.entryID, "General must remain the first and default entry")
         XCTAssertEqual(settings.selectedEntryID, "general")
 
         let hostingView = NSHostingView(rootView: entry.makeDetailView().frame(width: 720, height: 520))
