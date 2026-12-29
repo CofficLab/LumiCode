@@ -1,5 +1,5 @@
 {
-  "originHash" : "cc65a3434db24b423c0954edb44ef3ca97ffd8dc250f0716f6e6e89717974188",
+  "originHash" : "4b7e7b94b9371b4f2289261a1cf67b7a6f8010ad99ed11241c190ae87455c2cb",
   "pins" : [
     {
       "identity" : "fseventswrapper",
@@ -125,6 +125,15 @@
       "state" : {
         "revision" : "95ce4326076cc6e3adb2fb344ff7ac2426db2688",
         "version" : "3.1.3"
+      }
+    },
+    {
+      "identity" : "lumipluginiconmaterial",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lumi-softworks/LumiPluginIconMaterial.git",
+      "state" : {
+        "revision" : "4130ec804a56b65fd2501158bcd1fce4c33173c8",
+        "version" : "1.0.0"
       }
     },
     {
@@ -294,8 +303,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/lumi-softworks/LumiThemePack.git",
       "state" : {
-        "revision" : "af90b8bea11dfa7dce28a2775b6864363210f1da",
-        "version" : "1.2.1"
+        "revision" : "64c01f927a230b6340343c7b511654ebefe6502d",
+        "version" : "1.3.0"
       }
     },
     {
@@ -303,8 +312,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/lumi-softworks/LumiUI.git",
       "state" : {
-        "revision" : "476bede5aa487408d9b31cb6b8025d13f03f0892",
-        "version" : "1.23.0"
+        "revision" : "cee590b8a8d6a3cc3debb70db9fbf1a2ed5032e8",
+        "version" : "1.24.0"
       }
     },
     {

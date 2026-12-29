@@ -6,6 +6,7 @@ import PluginAbout
 import PluginCodeEditor
 import PluginCodeEditorHost
 import PluginCodeEditorLanguages
+import PluginIconMaterial
 import PluginPluginManager
 import PluginProjectFileTree
 import PluginProjectFiles
@@ -115,11 +116,13 @@ enum LumiCodeAssembly {
         "com.coffic.lumicode.plugin.plugin-manager",
         "com.coffic.lumi.plugin.terminal",
         "com.coffic.lumicode.plugin.about",
+        "com.coffic.lumi.plugin.icon-material",
     ]
 
     static let pluginManagerPluginID = "com.coffic.lumicode.plugin.plugin-manager"
     static let terminalPluginID = "com.coffic.lumi.plugin.terminal"
     static let aboutPluginID = "com.coffic.lumicode.plugin.about"
+    static let iconMaterialPluginID = "com.coffic.lumi.plugin.icon-material"
 
     static let catalogThemeIDs: [String] = LumiThemeCatalog.all.map(\.id)
 
@@ -174,6 +177,7 @@ enum LumiCodeAssembly {
                             termsOfServiceURLString: "https://coffic.cn/terms"
                         )
                     ),
+                    IconMaterialPlugin(),
                 ]
             }
             .onRegisterProviders { kernel in

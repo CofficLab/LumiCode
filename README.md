@@ -12,14 +12,14 @@ LumiCode keeps only the essentials: a file tree on the left, the current file on
 - **Plugin Manager**: Open **Settings → Plugin Manager** (`puzzlepiece.extension` icon) to enable or disable user-configurable plugins (including Terminal). A fresh install starts with Terminal enabled; your choice is persisted per app data directory and restored on next launch.
 - **Tree-sitter syntax highlighting**: Built-in grammars and highlight queries for Swift, JavaScript, TypeScript, TSX, JSON, Markdown, Python, Shell, and YAML.
 - **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, Projects, and About pages. Both the **General** page (`LumiPluginSettingGeneral`) and the **About** page (`LumiPluginAbout`, listing the project site, legal links, and other Coffic Lab products) come from shared packages.
-- **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted.
+- **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted. Appearance also includes **File Icon Theme** selection with previews: the Material Icon Theme plugin (`IconMaterialPlugin`, powered by Material Icon Theme SVGs) is enabled by default and can be toggled in **Plugin Manager**, with automatic fallback to Lumi's built-in SF Symbol icons.
 - **Automatic updates (Stable)**: Built-in [Sparkle](https://sparkle-project.org) updater checks per-architecture Stable appcasts on GitHub Releases, verifies EdDSA signatures and Developer ID code signatures, and installs updates in place. Automatic background checks are enabled by default; trigger a manual check via **LumiCode → Check for Updates…** or **Settings → General → Check for Updates**.
 - **Flexible opening**: Open a folder via **Open Folder…** (`⌘O`), or open folders and source files from Finder / Dock (external files automatically switch to their containing folder when needed).
 - **Isolated storage**: Uses its own application data directory, separate from Lumi and other sibling apps.
 
 ## Architecture
 
-The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and fifteen plugins:
+The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and sixteen plugins:
 
 | Plugin | Responsibility |
 | --- | --- |
@@ -38,6 +38,7 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `PluginPluginManager` | Plugin Manager settings page from `LumiPluginPluginManager` (`1.8.1`), listing and toggling `policy.isConfigurable` plugins |
 | `TerminalPlugin` | Terminal plugin (`Packages/PluginTerminal`, module `TerminalPlugin`) with `.enabledByDefault` policy and bottom-panel-only integration (`showsActivityBarEntry: false`), backed by `KitTerminalCore` and `ProviderPanelBottom` |
 | `AboutPlugin` | About settings page from `LumiPluginAbout` (`3.1.3`), injecting LumiCode's project site and Coffic Lab legal links alongside the shared product catalog |
+| `IconMaterialPlugin` | Material file icon theme from `LumiPluginIconMaterial` (`1.0.0`), registering colorful vector file/folder icons with `.enabledByDefault` policy (user-toggleable in Plugin Manager) |
 
 `RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar enabled and the welcome placeholder and trailing pane disabled. The content footer hosts `PanelBottomView`, which lazy-mounts and keeps panel tab views alive; the footer is shown while Terminal (or another bottom-panel contributor) has items and is expanded, and is uninstalled when all contributors are disabled. `LumiFactory` provides the Settings window scene, `⌘,` shortcut, theme synchronization, editor theme observer, plugin enable-state persistence (`PluginEnabledStateStore` exposed through `PluginManaging`), and the app menu **Check for Updates…** command (wired to `manifest.features.checkForUpdates`).
 
