@@ -165,6 +165,27 @@
       "version": {
         "up-to-next-major-version": "1.0.0"
       }
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiPluginIconCatppuccin.git",
+      "version": {
+        "up-to-next-major-version": "1.0.0"
+      }
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiPluginIconSeti.git",
+      "version": {
+        "up-to-next-major-version": "1.0.0"
+      }
+    },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/lumi-softworks/LumiPluginIconTabler.git",
+      "version": {
+        "up-to-next-major-version": "1.0.0"
+      }
     }
   ],
   "files": [
@@ -417,6 +438,27 @@
         {
           "package": "LumiPluginIconMaterial",
           "product-name": "PluginIconMaterial",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiPluginIconCatppuccin",
+          "product-name": "PluginIconCatppuccin",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiPluginIconSeti",
+          "product-name": "PluginIconSeti",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "LumiPluginIconTabler",
+          "product-name": "PluginIconTabler",
           "build-phase": {
             "build-phase": "frameworks"
           }

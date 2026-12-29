@@ -6,7 +6,10 @@ import PluginAbout
 import PluginCodeEditor
 import PluginCodeEditorHost
 import PluginCodeEditorLanguages
+import PluginIconCatppuccin
 import PluginIconMaterial
+import PluginIconSeti
+import PluginIconTabler
 import PluginPluginManager
 import PluginProjectFileTree
 import PluginProjectFiles
@@ -117,12 +120,18 @@ enum LumiCodeAssembly {
         "com.coffic.lumi.plugin.terminal",
         "com.coffic.lumicode.plugin.about",
         "com.coffic.lumi.plugin.icon-material",
+        "com.coffic.lumi.plugin.icon-catppuccin",
+        "com.coffic.lumi.plugin.icon-seti",
+        "com.coffic.lumi.plugin.icon-tabler",
     ]
 
     static let pluginManagerPluginID = "com.coffic.lumicode.plugin.plugin-manager"
     static let terminalPluginID = "com.coffic.lumi.plugin.terminal"
     static let aboutPluginID = "com.coffic.lumicode.plugin.about"
     static let iconMaterialPluginID = "com.coffic.lumi.plugin.icon-material"
+    static let iconCatppuccinPluginID = "com.coffic.lumi.plugin.icon-catppuccin"
+    static let iconSetiPluginID = "com.coffic.lumi.plugin.icon-seti"
+    static let iconTablerPluginID = "com.coffic.lumi.plugin.icon-tabler"
 
     static let catalogThemeIDs: [String] = LumiThemeCatalog.all.map(\.id)
 
@@ -178,6 +187,9 @@ enum LumiCodeAssembly {
                         )
                     ),
                     IconMaterialPlugin(),
+                    IconCatppuccinPlugin(),
+                    IconSetiPlugin(),
+                    IconTablerPlugin(),
                 ]
             }
             .onRegisterProviders { kernel in
