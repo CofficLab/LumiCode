@@ -1,5 +1,5 @@
 {
-  "originHash" : "6bd9e01a4b20f80eedae3c172c5763ffc0340b2e7d13ab48249407a1b32da72f",
+  "originHash" : "7b5ad28e822541e1f941e292a655c0fafd05191cf67bc16e3b492edbd6e3b304",
   "pins" : [
     {
       "identity" : "fseventswrapper",
@@ -116,6 +116,15 @@
       "state" : {
         "revision" : "8857897d6a12f9f18c3ba0e2a865512838e122ab",
         "version" : "1.0.4"
+      }
+    },
+    {
+      "identity" : "lumipluginabout",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lumi-softworks/LumiPluginAbout.git",
+      "state" : {
+        "revision" : "95ce4326076cc6e3adb2fb344ff7ac2426db2688",
+        "version" : "3.1.3"
       }
     },
     {

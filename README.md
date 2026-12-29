@@ -2,7 +2,7 @@
 
 A minimal, native macOS code editor built on Lumi's `LumiFactory` plugin architecture.
 
-LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, Tree-sitter syntax highlighting, and an integrated bottom terminal panel (enabled by default), plus a native Settings window with Plugin Manager and Lumi's theme system. There is no chat panel, AI agent, activity bar, or status bar item.
+LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, Tree-sitter syntax highlighting, and an integrated bottom terminal panel (enabled by default), plus a native Settings window with General, Appearance, Plugin Manager, Projects, About, and Lumi's theme system. There is no chat panel, AI agent, activity bar, or status bar item.
 
 ## Features
 
@@ -11,7 +11,7 @@ LumiCode keeps only the essentials: a file tree on the left, the current file on
 - **Bottom terminal panel**: Integrated shell sessions in a bottom panel tab above the editor, **enabled by default**. Click the terminal icon at the top-right of the toolbar (next to Settings) or the chevron in the panel header to collapse/expand it; collapse keeps running shells alive, and clicking the toolbar terminal icon while the Terminal plugin is disabled re-enables it. Terminal sessions start in the current project directory when a folder is open.
 - **Plugin Manager**: Open **Settings → Plugin Manager** (`puzzlepiece.extension` icon) to enable or disable user-configurable plugins (including Terminal). A fresh install starts with Terminal enabled; your choice is persisted per app data directory and restored on next launch.
 - **Tree-sitter syntax highlighting**: Built-in grammars and highlight queries for Swift, JavaScript, TypeScript, TSX, JSON, Markdown, Python, Shell, and YAML.
-- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, and Projects pages.
+- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, Projects, and About pages. The **About** page comes from the shared `LumiPluginAbout` package and lists the project site, privacy policy, terms of service, and other Coffic Lab products.
 - **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted.
 - **Automatic updates (Stable)**: Built-in [Sparkle](https://sparkle-project.org) updater checks per-architecture Stable appcasts on GitHub Releases, verifies EdDSA signatures and Developer ID code signatures, and installs updates in place. Trigger manually via **LumiCode → Check for Updates…** or **Settings → General**, or toggle automatic background checks there.
 - **Flexible opening**: Open a folder via **Open Folder…** (`⌘O`), or open folders and source files from Finder / Dock (external files automatically switch to their containing folder when needed).
@@ -19,7 +19,7 @@ LumiCode keeps only the essentials: a file tree on the left, the current file on
 
 ## Architecture
 
-The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and fourteen plugins:
+The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and fifteen plugins:
 
 | Plugin | Responsibility |
 | --- | --- |
@@ -37,6 +37,7 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `SettingsToolbarPlugin` | Settings gear button at the trailing end of the toolbar (opens the settings window via `lumi.openSettings`) |
 | `PluginPluginManager` | Plugin Manager settings page from `LumiPluginPluginManager` (`1.8.1`), listing and toggling `policy.isConfigurable` plugins |
 | `TerminalPlugin` | Terminal plugin (`Packages/PluginTerminal`, module `TerminalPlugin`) with `.enabledByDefault` policy and bottom-panel-only integration (`showsActivityBarEntry: false`), backed by `KitTerminalCore` and `ProviderPanelBottom` |
+| `AboutPlugin` | About settings page from `LumiPluginAbout` (`3.1.3`), injecting LumiCode's project site and Coffic Lab legal links alongside the shared product catalog |
 
 `RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar enabled and the welcome placeholder and trailing pane disabled. The content footer hosts `PanelBottomView`, which lazy-mounts and keeps panel tab views alive; the footer is shown while Terminal (or another bottom-panel contributor) has items and is expanded, and is uninstalled when all contributors are disabled. `LumiFactory` provides the Settings window scene, `⌘,` shortcut, theme synchronization, editor theme observer, plugin enable-state persistence (`PluginEnabledStateStore` exposed through `PluginManaging`), and the app menu **Check for Updates…** command (wired to `manifest.features.checkForUpdates`).
 

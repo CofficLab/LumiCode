@@ -2,6 +2,7 @@ import AppKit
 import KernelCore
 import LumiFactory
 import LumiThemePack
+import PluginAbout
 import PluginCodeEditor
 import PluginCodeEditorHost
 import PluginCodeEditorLanguages
@@ -112,10 +113,12 @@ enum LumiCodeAssembly {
         "com.coffic.lumicode.plugin.toolbar-settings",
         "com.coffic.lumicode.plugin.plugin-manager",
         "com.coffic.lumi.plugin.terminal",
+        "com.coffic.lumicode.plugin.about",
     ]
 
     static let pluginManagerPluginID = "com.coffic.lumicode.plugin.plugin-manager"
     static let terminalPluginID = "com.coffic.lumi.plugin.terminal"
+    static let aboutPluginID = "com.coffic.lumicode.plugin.about"
 
     static let catalogThemeIDs: [String] = LumiThemeCatalog.all.map(\.id)
 
@@ -162,6 +165,14 @@ enum LumiCodeAssembly {
                     SettingsToolbarPlugin(),
                     PluginPluginManager(id: pluginManagerPluginID, entryVisibility: .always),
                     TerminalPlugin(),
+                    AboutPlugin(
+                        id: aboutPluginID,
+                        configuration: AboutConfiguration(
+                            officialWebsiteURLString: "https://github.com/CofficLab/LumiCode",
+                            privacyPolicyURLString: "https://coffic.cn/privacy",
+                            termsOfServiceURLString: "https://coffic.cn/terms"
+                        )
+                    ),
                 ]
             }
             .onRegisterProviders { kernel in
