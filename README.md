@@ -2,14 +2,16 @@
 
 A minimal, native macOS code editor built on Lumi's `LumiFactory` plugin architecture.
 
-LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, and Tree-sitter syntax highlighting, plus a native Settings window and Lumi's theme system. There is no chat panel, AI agent, activity bar, bottom panel, or status bar item.
+LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, Tree-sitter syntax highlighting, and an integrated bottom terminal panel (enabled by default), plus a native Settings window with Plugin Manager and Lumi's theme system. There is no chat panel, AI agent, activity bar, or status bar item.
 
 ## Features
 
 - **Left file tree**: Browse the opened folder's directory tree (`explorer` rail tab).
 - **Code editor with tabs**: Open and switch between source files in the main content area.
+- **Bottom terminal panel**: Integrated shell sessions in a bottom panel tab above the editor, **enabled by default**. Click the terminal icon at the top-right of the toolbar (next to Settings) or the chevron in the panel header to collapse/expand it; collapse keeps running shells alive, and clicking the toolbar terminal icon while the Terminal plugin is disabled re-enables it. Terminal sessions start in the current project directory when a folder is open.
+- **Plugin Manager**: Open **Settings → Plugin Manager** (`puzzlepiece.extension` icon) to enable or disable user-configurable plugins (including Terminal). A fresh install starts with Terminal enabled; your choice is persisted per app data directory and restored on next launch.
 - **Tree-sitter syntax highlighting**: Built-in grammars and highlight queries for Swift, JavaScript, TypeScript, TSX, JSON, Markdown, Python, Shell, and YAML.
-- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, and Projects pages.
+- **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, and Projects pages.
 - **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted.
 - **Automatic updates (Stable)**: Built-in [Sparkle](https://sparkle-project.org) updater checks per-architecture Stable appcasts on GitHub Releases, verifies EdDSA signatures and Developer ID code signatures, and installs updates in place. Trigger manually via **LumiCode → Check for Updates…** or **Settings → General**, or toggle automatic background checks there.
 - **Flexible opening**: Open a folder via **Open Folder…** (`⌘O`), or open folders and source files from Finder / Dock (external files automatically switch to their containing folder when needed).
@@ -17,10 +19,11 @@ LumiCode keeps only the essentials: a file tree on the left, the current file on
 
 ## Architecture
 
-The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and eleven plugins:
+The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and fourteen plugins:
 
 | Plugin | Responsibility |
 | --- | --- |
+| `PanelBottomPlugin` | Hosts `PanelBottomProviding`, installs the bottom-panel tab container into the content footer, and adds the toolbar terminal toggle button |
 | `CodeEditorHostPlugin` | Registers `EditorProviding` and `EditorSurfaceProviding` |
 | `CodeEditorLanguagesPlugin` | Registers built-in languages and Tree-sitter grammars |
 | `ProjectsPlugin` | Project state, recent projects, and persistence |
@@ -32,8 +35,10 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `GeneralSettingsPlugin` | General settings page (version/build, Check for Updates, automatic update toggle) |
 | `ThemePackPlugin` | Lumi theme catalog, Appearance settings page, and theme registration |
 | `SettingsToolbarPlugin` | Settings gear button at the trailing end of the toolbar (opens the settings window via `lumi.openSettings`) |
+| `PluginPluginManager` | Plugin Manager settings page from `LumiPluginPluginManager` (`1.8.1`), listing and toggling `policy.isConfigurable` plugins |
+| `TerminalPlugin` | Terminal plugin (`Packages/PluginTerminal`, module `TerminalPlugin`) with `.enabledByDefault` policy and bottom-panel-only integration (`showsActivityBarEntry: false`), backed by `KitTerminalCore` and `ProviderPanelBottom` |
 
-`RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar enabled and the welcome placeholder, footer, and trailing pane disabled. `LumiFactory` provides the Settings window scene, `⌘,` shortcut, theme synchronization, editor theme observer, and the app menu **Check for Updates…** command (wired to `manifest.features.checkForUpdates`).
+`RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar enabled and the welcome placeholder and trailing pane disabled. The content footer hosts `PanelBottomView`, which lazy-mounts and keeps panel tab views alive; the footer is shown while Terminal (or another bottom-panel contributor) has items and is expanded, and is uninstalled when all contributors are disabled. `LumiFactory` provides the Settings window scene, `⌘,` shortcut, theme synchronization, editor theme observer, plugin enable-state persistence (`PluginEnabledStateStore` exposed through `PluginManaging`), and the app menu **Check for Updates…** command (wired to `manifest.features.checkForUpdates`).
 
 Software updates are owned by the host (`AppUpdateController` in `LumiApp/AppUpdateController.swift`), which wraps Sparkle's `SPUStandardUpdaterController` with a per-architecture feed URL (`appcast-arm64.xml` on Apple Silicon, `appcast-x86_64.xml` on Intel) from `https://github.com/CofficLab/LumiCode/releases/latest/download/`. Sparkle is pinned to `2.10.1` in `LumiCode.xcodeproj/project.xcproj`, and `SUPublicEDKey` in `LumiApp/LumiCode-Info.plist` matches the repository's EdDSA private key.
 

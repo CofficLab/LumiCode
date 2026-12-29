@@ -135,7 +135,8 @@ final class LumiCodeTests: XCTestCase {
         let root = try XCTUnwrap(kernel.resolveProvider((any RootViewProviding).self))
         XCTAssertTrue(root.isRailViewVisible)
         XCTAssertNotNil(root.view(for: .rail) ?? root.view(for: .content))
-        XCTAssertTrue(root.isContentFooterViewHidden)
+        XCTAssertFalse(root.isContentFooterViewHidden, "bottom terminal panel is visible by default")
+        XCTAssertNotNil(root.contentFooterView, "panel bottom container must be installed in content footer")
         XCTAssertNil(root.trailingPane)
         XCTAssertNotNil(root.view(for: .toolbar), "workbench toolbar must be installed for the top-right settings button")
     }
@@ -155,6 +156,10 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertEqual(generalEntry.order, 1)
         XCTAssertEqual(generalEntry.systemImage, "gearshape")
         XCTAssertTrue(settings.entries.contains(where: { $0.id == "appearance" }))
+        let pluginManagerEntry = try XCTUnwrap(settings.entries.first(where: { $0.id == "plugin-manager" }))
+        XCTAssertEqual(pluginManagerEntry.order, 3)
+        XCTAssertEqual(pluginManagerEntry.systemImage, "puzzlepiece.extension")
+        XCTAssertFalse(pluginManagerEntry.title.isEmpty)
         let projectsEntryID = "com.coffic.lumi.plugin.projects.settings"
         XCTAssertTrue(settings.entries.contains(where: { $0.id == projectsEntryID }))
         XCTAssertEqual(settings.entries.first?.id, GeneralSettingsPlugin.settingsEntryID)
@@ -164,6 +169,19 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertEqual(settings.selectedEntryID, projectsEntryID)
         settings.selectEntry(id: "appearance")
         XCTAssertEqual(settings.selectedEntryID, "appearance")
+        settings.selectEntry(id: pluginManagerEntry.id)
+        XCTAssertEqual(settings.selectedEntryID, pluginManagerEntry.id)
+
+        let pluginManagerHostingView = NSHostingView(
+            rootView: pluginManagerEntry.makeDetailView().frame(width: 720, height: 520)
+        )
+        pluginManagerHostingView.frame = NSRect(x: 0, y: 0, width: 720, height: 520)
+        pluginManagerHostingView.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        pluginManagerHostingView.layoutSubtreeIfNeeded()
+        XCTAssertEqual(pluginManagerHostingView.bounds.size.height, 520)
+        pluginManagerHostingView.removeFromSuperview()
+
         settings.selectEntry(id: GeneralSettingsPlugin.settingsEntryID)
         XCTAssertEqual(settings.selectedEntryID, GeneralSettingsPlugin.settingsEntryID)
 
@@ -537,6 +555,10 @@ final class LumiCodeTests: XCTestCase {
             editor.documents.activeDocument?.uri.standardizedFileURL == sourceFile.standardizedFileURL
         }
         XCTAssertTrue(opened)
+
+        // Keep the bottom panel collapsed in this offscreen render so unit tests do not
+        // mount TerminalMainView and spawn an interactive shell process.
+        kernel.resolveProvider((any RootViewProviding).self)?.setContentFooterViewHidden(true)
 
         let hostingView = NSHostingView(
             rootView: AnyView(HostRootWindowView(bootstrapper: bootstrapper).frame(width: 1280, height: 820))

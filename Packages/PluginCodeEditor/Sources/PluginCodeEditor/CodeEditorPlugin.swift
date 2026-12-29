@@ -93,7 +93,6 @@ public final class CodeEditorPlugin: SuperPlugin, SuperLog {
         railView?.setVisibleCategories([.fileTree])
         railView?.activateTab(id: "explorer")
         rootView?.setRailViewVisible(railView?.hasVisibleTabs ?? false)
-        rootView?.setContentFooterViewHidden(true)
         rootView?.setTrailingPane(nil)
         contentView.setContentView(AnyView(EditorWorkbenchView(
             viewModel: viewModel,

@@ -5,6 +5,7 @@ import LumiThemePack
 import PluginCodeEditor
 import PluginCodeEditorHost
 import PluginCodeEditorLanguages
+import PluginPluginManager
 import PluginProjectFileTree
 import PluginProjectFiles
 import PluginProjects
@@ -17,6 +18,7 @@ import ProviderRootView
 import ProviderSettingView
 import ProviderTheme
 import SwiftUI
+import TerminalPlugin
 import WorkbenchRootView
 
 @main
@@ -96,6 +98,7 @@ enum LumiCodeAssembly {
     }
 
     static let pluginIDs: [String] = [
+        "com.coffic.lumi.plugin.panel-bottom",
         "com.coffic.lumi.plugin.editor-host",
         "com.coffic.lumi.plugin.editor-languages",
         "com.coffic.lumi.plugin.projects",
@@ -107,7 +110,12 @@ enum LumiCodeAssembly {
         "com.coffic.lumicode.plugin.setting-general",
         "com.coffic.lumicode.plugin.theme-pack",
         "com.coffic.lumicode.plugin.toolbar-settings",
+        "com.coffic.lumicode.plugin.plugin-manager",
+        "com.coffic.lumi.plugin.terminal",
     ]
+
+    static let pluginManagerPluginID = "com.coffic.lumicode.plugin.plugin-manager"
+    static let terminalPluginID = "com.coffic.lumi.plugin.terminal"
 
     static let catalogThemeIDs: [String] = LumiThemeCatalog.all.map(\.id)
 
@@ -140,6 +148,7 @@ enum LumiCodeAssembly {
             .addContent()
             .plugins {
                 [
+                    PanelBottomPlugin(),
                     CodeEditorHostPlugin(),
                     CodeEditorLanguagesPlugin(),
                     ProjectsPlugin(),
@@ -151,6 +160,8 @@ enum LumiCodeAssembly {
                     GeneralSettingsPlugin(),
                     ThemePackPlugin(id: "com.coffic.lumicode.plugin.theme-pack"),
                     SettingsToolbarPlugin(),
+                    PluginPluginManager(id: pluginManagerPluginID, entryVisibility: .always),
+                    TerminalPlugin(),
                 ]
             }
             .onRegisterProviders { kernel in
@@ -161,8 +172,6 @@ enum LumiCodeAssembly {
             .onWire { kernel in
                 kernel.resolveProvider((any RailViewProviding).self)?
                     .activateTab(id: ProjectFileTreePlugin.railTabID)
-                kernel.resolveProvider((any RootViewProviding).self)?
-                    .setContentFooterViewHidden(true)
                 AppUpdateController.shared.start()
             }
             .mainView { kernel in

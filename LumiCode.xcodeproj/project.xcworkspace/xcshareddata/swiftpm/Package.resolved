@@ -1,5 +1,5 @@
 {
-  "originHash" : "e8365f58230cd0ad0100d9dd7d8d09db9a219096fc2c96a338becbeb9b758a2e",
+  "originHash" : "6bd9e01a4b20f80eedae3c172c5763ffc0340b2e7d13ab48249407a1b32da72f",
   "pins" : [
     {
       "identity" : "fseventswrapper",
@@ -116,6 +116,15 @@
       "state" : {
         "revision" : "8857897d6a12f9f18c3ba0e2a865512838e122ab",
         "version" : "1.0.4"
+      }
+    },
+    {
+      "identity" : "lumipluginpluginmanager",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lumi-softworks/LumiPluginPluginManager.git",
+      "state" : {
+        "revision" : "58143e382a1ec57fc296b68d4b24cfe85c98d05e",
+        "version" : "1.8.1"
       }
     },
     {
@@ -335,6 +344,15 @@
       }
     },
     {
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
+      }
+    },
+    {
       "identity" : "swift-collections",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections.git",
@@ -350,6 +368,15 @@
       "state" : {
         "revision" : "07ba6f47d903a0b1b59f12ca70d6de9949b975d6",
         "version" : "0.2.0"
+      }
+    },
+    {
+      "identity" : "swiftterm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/migueldeicaza/SwiftTerm",
+      "state" : {
+        "revision" : "222bb3b8dfeeb64ebc37873f5564e5fd241fcbb5",
+        "version" : "1.21.0"
       }
     },
     {
