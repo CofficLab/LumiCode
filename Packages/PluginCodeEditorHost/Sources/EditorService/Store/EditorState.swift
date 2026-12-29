@@ -926,7 +926,7 @@ public final class EditorState: ObservableObject, SuperLog {
     }
 
     /// 当前文件是否为二进制/非文本文件（需要用 QuickLook 预览而非代码编辑器）
-    @Published var isBinaryFile: Bool = false
+    @Published public private(set) var isBinaryFile: Bool = false
     
     /// 文件扩展名
     @Published public var fileExtension: String = ""

@@ -23,26 +23,35 @@ struct EditorSurfaceView: View {
 
     var body: some View {
         Group {
-            if let content = state.content,
-               textCoordinator != nil,
-               cursorCoordinator != nil,
-               scrollCoordinator != nil,
-               contextMenuCoordinator != nil {
-                SourceEditor(
-                    content,
-                    language: adapter.resolvedLanguage(for: state),
-                    configuration: adapter.configuration(
-                        for: state,
-                        completionTriggerCharacters: state.lspClient.completionTriggerCharacters()
-                    ),
-                    state: sourceEditorBinding,
-                    coordinators: activeCoordinators
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if state.isFileLoadInProgress {
+            switch surfaceContentKind {
+            case .sourceEditor:
+                if let content = state.content {
+                    SourceEditor(
+                        content,
+                        language: adapter.resolvedLanguage(for: state),
+                        configuration: adapter.configuration(
+                            for: state,
+                            completionTriggerCharacters: state.lspClient.completionTriggerCharacters()
+                        ),
+                        state: sourceEditorBinding,
+                        coordinators: activeCoordinators
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            case .loading:
                 ProgressView(CodeEditorHostLocalization.string("Opening file…"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
+            case .binaryPreview(let url):
+                BinaryFilePreviewView(url: url)
+                    .id(url)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .loadError(let message):
+                AppEmptyState(
+                    icon: "exclamationmark.triangle",
+                    title: CodeEditorHostLocalization.string("Failed to open file"),
+                    description: message
+                )
+            case .empty:
                 AppEmptyState(
                     icon: "doc.text",
                     title: CodeEditorHostLocalization.string("No file open"),
@@ -51,6 +60,20 @@ struct EditorSurfaceView: View {
             }
         }
         .onAppear(perform: initializeCoordinators)
+    }
+
+    private var surfaceContentKind: EditorSurfaceContentKind {
+        EditorSurfaceContentResolver.resolve(
+            currentFileURL: state.currentFileURL,
+            hasContent: state.content != nil,
+            hasTextSurfaceCoordinators: textCoordinator != nil
+                && cursorCoordinator != nil
+                && scrollCoordinator != nil
+                && contextMenuCoordinator != nil,
+            isBinaryFile: state.isBinaryFile,
+            isFileLoadInProgress: state.isFileLoadInProgress,
+            fileLoadErrorMessage: state.fileLoadErrorMessage
+        )
     }
 
     private func initializeCoordinators() {
