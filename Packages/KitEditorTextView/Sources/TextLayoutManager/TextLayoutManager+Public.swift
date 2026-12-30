@@ -166,9 +166,13 @@ extension TextLayoutManager {
         }
         switch content.data {
         case .text(let ctLine):
+            let localX = xPos - edgeInsets.left - contentPosition.xPos
+            if let cachedIndex = CTLineGlyphCache.shared.stringIndex(atX: localX, in: ctLine) {
+                return cachedIndex + contentPosition.offset + linePosition.range.location
+            }
             let fragmentIndex = CTLineGetStringIndexForPosition(
                 ctLine,
-                CGPoint(x: xPos - edgeInsets.left - contentPosition.xPos, y: fragment.height/2)
+                CGPoint(x: localX, y: fragment.height/2)
             )
             return fragmentIndex + contentPosition.offset + linePosition.range.location
         case .attachment:

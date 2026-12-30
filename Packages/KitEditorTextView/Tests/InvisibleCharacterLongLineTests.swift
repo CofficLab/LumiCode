@@ -17,7 +17,7 @@ final class InvisibleCharacterLongLineTests: XCTestCase {
 
     private func makeLongLine() throws -> (LineFragment, NSTextStorage) {
         let length = 467_719
-        let unit = "abcdefghij k"
+        let unit = "[{\"u\":\"/en/courses/\",\"t\":\"Cloudflare course\",\"d\":\"Learn networking\"},"
         var text = ""
         text.reserveCapacity(length + unit.count)
         while text.utf16.count < length {
@@ -25,10 +25,25 @@ final class InvisibleCharacterLongLineTests: XCTestCase {
         }
         text = (text as NSString).substring(to: length)
         let spaceCount = (text as NSString).components(separatedBy: " ").count - 1
-        XCTAssertGreaterThan(spaceCount, 38_000)
+        XCTAssertGreaterThan(spaceCount, 12_000)
 
-        let storage = NSTextStorage(string: text)
-        storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: NSRange(location: 0, length: length))
+        let mutable = NSMutableAttributedString(
+            string: text,
+            attributes: [.foregroundColor: NSColor.labelColor]
+        )
+        var loc = 0
+        var colorIdx = 0
+        let palette: [NSColor] = [.systemBlue, .systemOrange, .systemGreen, .labelColor]
+        while loc + 20 < length {
+            mutable.addAttribute(
+                .foregroundColor,
+                value: palette[colorIdx % palette.count],
+                range: NSRange(location: loc, length: 20)
+            )
+            loc += 40
+            colorIdx += 1
+        }
+        let storage = NSTextStorage(attributedString: mutable)
         let line = TextLine()
         line.prepareForDisplay(
             displayData: TextLine.DisplayData(

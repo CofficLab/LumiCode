@@ -85,6 +85,12 @@ open class LineFragmentView: NSView {
             return
         }
 
-        renderer?.draw(lineFragment: lineFragment, in: context, yPos: 0.0, visibleRect: dirtyRect)
+        var visibleRect = dirtyRect
+        if let clipView = enclosingScrollView?.contentView {
+            visibleRect = visibleRect.intersection(convert(clipView.bounds, from: clipView))
+        }
+        guard !visibleRect.isNull, !visibleRect.isEmpty else { return }
+
+        renderer?.draw(lineFragment: lineFragment, in: context, yPos: 0.0, visibleRect: visibleRect)
     }
 }

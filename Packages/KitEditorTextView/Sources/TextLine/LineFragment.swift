@@ -90,11 +90,11 @@ public final class LineFragment: Identifiable, Equatable {
         }
         switch content.data {
         case .text(let ctLine):
-            return CTLineGetOffsetForStringIndex(
-                ctLine,
-                CTLineGetStringRange(ctLine).location + offset - position.offset,
-                nil
-            ) + position.xPos
+            let stringIndex = CTLineGetStringRange(ctLine).location + offset - position.offset
+            if let cachedOffset = CTLineGlyphCache.shared.xOffset(forStringIndex: stringIndex, in: ctLine) {
+                return cachedOffset + position.xPos
+            }
+            return CTLineGetOffsetForStringIndex(ctLine, stringIndex, nil) + position.xPos
         case .attachment:
             return position.xPos
         }

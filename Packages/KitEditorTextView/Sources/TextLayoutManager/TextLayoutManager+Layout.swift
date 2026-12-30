@@ -80,7 +80,6 @@ extension TextLayoutManager {
         let originalHeight = lineStorage.height
         var usedFragmentIDs = Set<LineFragment.ID>()
         let forceLayout: Bool = needsLayout
-        var didLayoutChange = false
         var newVisibleLines: Set<TextLine.ID> = []
         var yContentAdjustment: CGFloat = 0
         var maxFoundLineWidth = maxLineWidth
@@ -99,7 +98,7 @@ extension TextLayoutManager {
             defer { newVisibleLines.insert(linePosition.data.id) }
 
             func fullLineLayout() {
-                let (yAdjustment, wasLineHeightChanged) = layoutLine(
+                let (yAdjustment, _) = layoutLine(
                     linePosition,
                     usedFragmentIDs: &usedFragmentIDs,
                     textStorage: textStorage,
@@ -110,30 +109,17 @@ extension TextLayoutManager {
 #if DEBUG
                 laidOutLines.insert(linePosition.data.id)
 #endif
-                // If we've updated a line's height, or a line position was newly laid out, force re-layout for the
-                // rest of the pass (going down the screen).
-                //
-                // These two signals identify:
-                // - New lines being inserted & Lines being deleted (lineNotEntirelyLaidOut)
-                // - Line updated for width change (wasLineHeightChanged)
-
-                didLayoutChange = didLayoutChange || wasLineHeightChanged || lineNotEntirelyLaidOut
             }
 
             if forceLayout || linePositionNeedsLayout || wasNotVisible || lineNotEntirelyLaidOut {
                 fullLineLayout()
             } else {
-                if didLayoutChange || yContentAdjustment > 0 {
-                    // Layout happened and this line needs to be moved but not necessarily re-added
-                    let needsFullLayout = updateLineViewPositions(linePosition)
-                    if needsFullLayout {
-                        fullLineLayout()
-                        continue
-                    }
-                }
-
-                // Make sure the used fragment views aren't dequeued.
-                usedFragmentIDs.formUnion(linePosition.data.lineFragments.map(\.data.id))
+                syncFragmentViews(
+                    for: linePosition,
+                    minY: minY,
+                    maxY: maxY,
+                    into: &usedFragmentIDs
+                )
             }
         }
 
@@ -258,18 +244,51 @@ extension TextLayoutManager {
             let lineFragment = lineFragmentPosition.data
             lineFragment.documentRange = lineFragmentPosition.range.translate(location: position.range.location)
 
-            layoutFragmentView(
-                inLine: position,
-                for: lineFragmentPosition,
-                at: position.yPos + lineFragmentPosition.yPos
-            )
-
+            let fragmentMinY = position.yPos + lineFragmentPosition.yPos
+            let fragmentMaxY = fragmentMinY + lineFragment.scaledHeight
             width = max(width, lineFragment.width)
             height += lineFragment.scaledHeight
+
+            guard isFragmentInRange(
+                minY: fragmentMinY,
+                maxY: fragmentMaxY,
+                rangeMinY: layoutData.minY,
+                rangeMaxY: layoutData.maxY
+            ) else { continue }
+
+            layoutFragmentView(inLine: position, for: lineFragmentPosition, at: fragmentMinY)
             laidOutFragmentIDs.insert(lineFragment.id)
         }
 
         return CGSize(width: width, height: height)
+    }
+
+    private func syncFragmentViews(
+        for linePosition: TextLineStorage<TextLine>.TextLinePosition,
+        minY: CGFloat,
+        maxY: CGFloat,
+        into usedFragmentIDs: inout Set<LineFragment.ID>
+    ) {
+        let line = linePosition.data
+        for fragmentPosition in line.lineFragments {
+            let fragment = fragmentPosition.data
+            let fragmentMinY = linePosition.yPos + fragmentPosition.yPos
+            let fragmentMaxY = fragmentMinY + fragment.scaledHeight
+            guard isFragmentInRange(minY: fragmentMinY, maxY: fragmentMaxY, rangeMinY: minY, rangeMaxY: maxY) else {
+                continue
+            }
+            fragment.documentRange = fragmentPosition.range.translate(location: linePosition.range.location)
+            if let view = viewReuseQueue.getView(forKey: fragment.id) {
+                view.frame.origin = CGPoint(x: edgeInsets.left, y: fragmentMinY)
+            } else {
+                layoutFragmentView(inLine: linePosition, for: fragmentPosition, at: fragmentMinY)
+            }
+            usedFragmentIDs.insert(fragment.id)
+        }
+    }
+
+    private func isFragmentInRange(minY: CGFloat, maxY: CGFloat, rangeMinY: CGFloat, rangeMaxY: CGFloat) -> Bool {
+        maxY > rangeMinY && minY < rangeMaxY
     }
 
     // MARK: - Layout Fragment
@@ -292,19 +311,5 @@ extension TextLayoutManager {
         view.frame.origin = CGPoint(x: edgeInsets.left, y: yPos)
         layoutView?.addSubview(view, positioned: .below, relativeTo: nil)
         view.needsDisplay = true
-    }
-
-    private func updateLineViewPositions(_ position: TextLineStorage<TextLine>.TextLinePosition) -> Bool {
-        let line = position.data
-        for lineFragmentPosition in line.lineFragments {
-            guard let view = viewReuseQueue.getView(forKey: lineFragmentPosition.data.id) else {
-                return true
-            }
-            lineFragmentPosition.data.documentRange = lineFragmentPosition.range.translate(
-                location: position.range.location
-            )
-            view.frame.origin = CGPoint(x: edgeInsets.left, y: position.yPos + lineFragmentPosition.yPos)
-        }
-        return false
     }
 }

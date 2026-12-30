@@ -171,28 +171,33 @@ final public class Typesetter {
 
         // Layout as many fragments as possible in this content run
         while context.currentPosition < range.max {
-            // The line break indicates the distance from the range we’re typesetting on that should be broken at.
-            // It's relative to the range being typeset, not the line
-            let lineBreak = typesetter.suggestLineBreak(
+            let subrangeStart = context.currentPosition - range.location
+            // `suggestLineBreak` returns an absolute break index in the typesetter's string, not a length.
+            let breakIndex = typesetter.suggestLineBreak(
                 using: substring,
                 strategy: displayData.breakStrategy,
-                subrange: NSRange(start: context.currentPosition - range.location, end: range.length),
+                subrange: NSRange(start: subrangeStart, end: range.length),
                 constrainingWidth: displayData.maxWidth - context.fragmentContext.width
             )
+            let lineLength = max(1, breakIndex - subrangeStart)
 
             // Indicates the subrange on the range that the typesetter knows about. This may not be the entire line
-            let typesetSubrange = NSRange(location: context.currentPosition - range.location, length: lineBreak)
+            let typesetSubrange = NSRange(location: subrangeStart, length: lineLength)
             let typesetData = typesetLine(typesetter: typesetter, range: typesetSubrange)
 
             // The typesetter won't tell us if 0 characters can fit in the constrained space. This checks to
             // make sure we can fit something. If not, we pop and continue
-            if lineBreak == 1 && context.fragmentContext.width + typesetData.width > displayData.maxWidth {
+            if lineLength == 1 && context.fragmentContext.width + typesetData.width > displayData.maxWidth {
                 context.popCurrentData()
                 continue
             }
 
             // Amend the current line data to include this line, popping the current line afterwards
-            context.appendText(typesettingRange: range, lineBreak: lineBreak, typesetData: typesetData)
+            context.appendText(
+                typesettingRange: range,
+                lineBreak: subrangeStart + lineLength,
+                typesetData: typesetData
+            )
 
             // If this isn't the end of the line, we should break so we pop the context and start a new fragment.
             if context.currentPosition != range.max {

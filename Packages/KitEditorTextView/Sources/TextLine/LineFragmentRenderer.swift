@@ -16,13 +16,15 @@ public final class LineFragmentRenderer {
         let color: NSColor
     }
 
-    private struct InvisibleDrawingContext {
+    struct InvisibleDrawingContext {
         let lineFragment: LineFragment
         let ctLine: CTLine
         let contentOffset: Int
         let position: CGPoint
         let context: CGContext
         let visibleRect: CGRect?
+        var precomputedRange: NSRange?
+        var charOffsets: [Int: CGFloat]?
     }
 
     weak var textStorage: NSTextStorage?
@@ -76,13 +78,7 @@ public final class LineFragmentRenderer {
             context.saveGState()
             switch content.data {
             case .text(let ctLine):
-                context.textPosition = CGPoint(
-                    x: currentPosition,
-                    y: yPos + lineFragment.height - lineFragment.descent + (lineFragment.heightDifference/2)
-                ).pixelAligned
-                CTLineDraw(ctLine, context)
-
-                drawInvisibles(
+                drawTextContent(
                     forDrawingContext: InvisibleDrawingContext(
                         lineFragment: lineFragment,
                         ctLine: ctLine,
@@ -90,7 +86,8 @@ public final class LineFragmentRenderer {
                         position: CGPoint(x: currentPosition, y: yPos),
                         context: context,
                         visibleRect: visibleRect ?? context.boundingBoxOfClipPath
-                    )
+                    ),
+                    baseline: yPos + lineFragment.height - lineFragment.descent + (lineFragment.heightDifference/2)
                 )
             case .attachment(let attachment):
                 attachment.attachment.draw(
@@ -110,17 +107,25 @@ public final class LineFragmentRenderer {
         context.restoreGState()
     }
 
-    private func drawInvisibles(forDrawingContext drawingContext: InvisibleDrawingContext) {
+    func drawInvisibles(forDrawingContext drawingContext: InvisibleDrawingContext) {
         guard let textStorage, let invisibleCharacterDelegate else { return }
 
-        let range = createTextRange(for: drawingContext).clamped(to: (textStorage.string as NSString).length)
+        let storageLength = (textStorage.string as NSString).length
+        let range = createTextRange(for: drawingContext).clamped(to: storageLength)
         guard range.length > 0 else { return }
-        let (visibleRange, sliceOffset) = visibleSubrange(
-            of: range,
-            ctLine: drawingContext.ctLine,
-            position: drawingContext.position,
-            visibleRect: drawingContext.visibleRect
-        )
+        let visibleRange: NSRange
+        let sliceOffset: Int
+        if let precomputed = drawingContext.precomputedRange {
+            visibleRange = precomputed.clamped(to: storageLength)
+            sliceOffset = precomputed.location - range.location
+        } else {
+            (visibleRange, sliceOffset) = visibleSubrange(
+                of: range,
+                ctLine: drawingContext.ctLine,
+                position: drawingContext.position,
+                visibleRect: drawingContext.visibleRect
+            )
+        }
         guard visibleRange.length > 0 else { return }
         let string = (textStorage.string as NSString).substring(with: visibleRange)
         let ctOffset = CTLineGetStringRange(drawingContext.ctLine).location + sliceOffset
@@ -132,25 +137,6 @@ public final class LineFragmentRenderer {
             delegate: invisibleCharacterDelegate,
             drawingContext: drawingContext
         )
-    }
-
-    private func visibleSubrange(
-        of range: NSRange,
-        ctLine: CTLine,
-        position: CGPoint,
-        visibleRect: CGRect?
-    ) -> (NSRange, Int) {
-        guard let visibleRect, visibleRect.width.isFinite, visibleRect.width > 0, visibleRect.width < 1_000_000 else {
-            return (range, 0)
-        }
-        let ctRange = CTLineGetStringRange(ctLine)
-        let leftX = max(0, visibleRect.minX - position.x - 40)
-        let rightX = max(leftX, visibleRect.maxX - position.x + 40)
-        let startIndex = CTLineGetStringIndexForPosition(ctLine, CGPoint(x: leftX, y: 0))
-        let endIndex = CTLineGetStringIndexForPosition(ctLine, CGPoint(x: rightX, y: 0))
-        let relativeStart = min(max(0, startIndex - ctRange.location), range.length)
-        let relativeEnd = min(max(relativeStart, endIndex - ctRange.location), range.length)
-        return (NSRange(location: range.location + relativeStart, length: relativeEnd - relativeStart), relativeStart)
     }
 
     private func createTextRange(for drawingContext: InvisibleDrawingContext) -> NSRange {
@@ -201,7 +187,7 @@ public final class LineFragmentRenderer {
             return
         }
 
-        let xOffset = CTLineGetOffsetForStringIndex(drawingContext.ctLine, offset + index, nil)
+        let xOffset = resolvedXOffset(at: offset + index, in: drawingContext)
 
         switch style {
         case let .replace(replacementCharacter, color, font):
@@ -233,6 +219,19 @@ public final class LineFragmentRenderer {
         }
     }
 
+    private func resolvedXOffset(at ctStringIndex: Int, in drawingContext: InvisibleDrawingContext) -> CGFloat {
+        if let value = drawingContext.charOffsets?[ctStringIndex] {
+            return value
+        }
+        if let cached = CTLineGlyphCache.shared.xOffset(forStringIndex: ctStringIndex, in: drawingContext.ctLine) {
+            return cached
+        }
+        guard CTLineGetStringRange(drawingContext.ctLine).length <= CTLineGlyphCache.minCachedLineLength else {
+            return 0
+        }
+        return CTLineGetOffsetForStringIndex(drawingContext.ctLine, ctStringIndex, nil)
+    }
+
     private func calculateReplacementPosition(
         basePosition: CGPoint,
         xOffset: CGFloat,
@@ -251,10 +250,11 @@ public final class LineFragmentRenderer {
         offset: Int,
         drawingContext: InvisibleDrawingContext
     ) -> NSRect {
-        let xEndOffset = if offset + characterIndex + 1 == drawingContext.lineFragment.documentRange.length {
-            drawingContext.lineFragment.width
+        let xEndOffset: CGFloat
+        if offset + characterIndex + 1 == drawingContext.lineFragment.documentRange.length {
+            xEndOffset = drawingContext.lineFragment.width
         } else {
-            CTLineGetOffsetForStringIndex(drawingContext.ctLine, offset + characterIndex + 1, nil)
+            xEndOffset = resolvedXOffset(at: offset + characterIndex + 1, in: drawingContext)
         }
 
         return NSRect(
