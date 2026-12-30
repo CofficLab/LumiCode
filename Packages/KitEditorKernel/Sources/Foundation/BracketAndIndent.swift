@@ -139,67 +139,56 @@ public enum BracketMatcher {
         at cursorPosition: Int,
         config: BracketPairsConfig
     ) -> MatchResult? {
-        let textLength = text.utf16.count
+        let nsText = text as NSString
+        let textLength = nsText.length
         guard cursorPosition >= 0, cursorPosition <= textLength else { return nil }
 
-        if cursorPosition > 0 {
-            let openIndex = text.utf16.index(text.utf16.startIndex, offsetBy: cursorPosition - 1)
-            if let scalar = Unicode.Scalar(text.utf16[openIndex]),
-               let closeChar = config.matchingClose(for: Character(scalar)) {
-                if let closePos = findCloseBracket(
-                    in: text,
-                    from: cursorPosition,
-                    openChar: Character(scalar),
-                    closeChar: closeChar
-                ) {
-                    return MatchResult(openPosition: cursorPosition - 1, closePosition: closePos)
-                }
-            }
+        if cursorPosition > 0,
+           let openChar = character(in: nsText, at: cursorPosition - 1),
+           let closeChar = config.matchingClose(for: openChar),
+           let closePos = findCloseBracket(
+               in: nsText,
+               from: cursorPosition,
+               openChar: openChar,
+               closeChar: closeChar
+           ) {
+            return MatchResult(openPosition: cursorPosition - 1, closePosition: closePos)
         }
 
-        if cursorPosition < textLength {
-            let openIndex = text.utf16.index(text.utf16.startIndex, offsetBy: cursorPosition)
-            if let scalar = Unicode.Scalar(text.utf16[openIndex]),
-               let closeChar = config.matchingClose(for: Character(scalar)) {
-                if let closePos = findCloseBracket(
-                    in: text,
-                    from: cursorPosition + 1,
-                    openChar: Character(scalar),
-                    closeChar: closeChar
-                ) {
-                    return MatchResult(openPosition: cursorPosition, closePosition: closePos)
-                }
-            }
+        if cursorPosition < textLength,
+           let openChar = character(in: nsText, at: cursorPosition),
+           let closeChar = config.matchingClose(for: openChar),
+           let closePos = findCloseBracket(
+               in: nsText,
+               from: cursorPosition + 1,
+               openChar: openChar,
+               closeChar: closeChar
+           ) {
+            return MatchResult(openPosition: cursorPosition, closePosition: closePos)
         }
 
-        if cursorPosition < textLength {
-            let closeIndex = text.utf16.index(text.utf16.startIndex, offsetBy: cursorPosition)
-            if let scalar = Unicode.Scalar(text.utf16[closeIndex]),
-               let openChar = config.matchingOpen(for: Character(scalar)) {
-                if let openPos = findOpenBracket(
-                    in: text,
-                    from: cursorPosition - 1,
-                    openChar: openChar,
-                    closeChar: Character(scalar)
-                ) {
-                    return MatchResult(openPosition: openPos, closePosition: cursorPosition)
-                }
-            }
+        if cursorPosition < textLength,
+           let closeChar = character(in: nsText, at: cursorPosition),
+           let openChar = config.matchingOpen(for: closeChar),
+           let openPos = findOpenBracket(
+               in: nsText,
+               from: cursorPosition - 1,
+               openChar: openChar,
+               closeChar: closeChar
+           ) {
+            return MatchResult(openPosition: openPos, closePosition: cursorPosition)
         }
 
-        if cursorPosition > 0 {
-            let closeIndex = text.utf16.index(text.utf16.startIndex, offsetBy: cursorPosition - 1)
-            if let scalar = Unicode.Scalar(text.utf16[closeIndex]),
-               let openChar = config.matchingOpen(for: Character(scalar)) {
-                if let openPos = findOpenBracket(
-                    in: text,
-                    from: cursorPosition - 2,
-                    openChar: openChar,
-                    closeChar: Character(scalar)
-                ) {
-                    return MatchResult(openPosition: openPos, closePosition: cursorPosition - 1)
-                }
-            }
+        if cursorPosition > 0,
+           let closeChar = character(in: nsText, at: cursorPosition - 1),
+           let openChar = config.matchingOpen(for: closeChar),
+           let openPos = findOpenBracket(
+               in: nsText,
+               from: cursorPosition - 2,
+               openChar: openChar,
+               closeChar: closeChar
+           ) {
+            return MatchResult(openPosition: openPos, closePosition: cursorPosition - 1)
         }
 
         return nil
@@ -292,41 +281,30 @@ public enum BracketMatcher {
         return nil
     }
 
-    /// 向前扫描配对括号。
-    ///
-    /// - Note: 必须**递增推进** `String.UTF16View` 的索引，而不是每一步
-    ///   `index(startIndex, offsetBy:)` 重算。`UTF16View` 是非随机访问集合，
-    ///   `offsetBy:` 的代价与距离成正比，从 `startIndex` 反复重算会让整段
-    ///   扫描退化成 O(document²)（见 issue #1317）。
+    private static func character(in text: NSString, at offset: Int) -> Character? {
+        guard offset >= 0, offset < text.length,
+              let scalar = Unicode.Scalar(UInt32(text.character(at: offset))) else { return nil }
+        return Character(scalar)
+    }
+
     private static func findCloseBracket(
-        in text: String,
+        in text: NSString,
         from startIndex: Int,
         openChar: Character,
         closeChar: Character
     ) -> Int? {
-        let utf16View = text.utf16
-        let totalCount = utf16View.count
-        guard startIndex >= 0, startIndex < totalCount else { return nil }
+        guard startIndex >= 0, startIndex < text.length else { return nil }
 
         var depth = 1
-        var index = startIndex
-        var cursor = utf16View.index(utf16View.startIndex, offsetBy: startIndex)
-
-        while index < totalCount {
-            if let scalar = Unicode.Scalar(utf16View[cursor]) {
-                let char = Character(scalar)
-                if char == openChar {
-                    depth += 1
-                } else if char == closeChar {
-                    depth -= 1
-                    if depth == 0 {
-                        return index
-                    }
+        for index in startIndex..<text.length {
+            guard let char = character(in: text, at: index) else { continue }
+            if char == openChar {
+                depth += 1
+            } else if char == closeChar {
+                depth -= 1
+                if depth == 0 {
+                    return index
                 }
-            }
-            index += 1
-            if index < totalCount {
-                cursor = utf16View.index(after: cursor)
             }
         }
 
@@ -347,34 +325,23 @@ public enum BracketMatcher {
     }
 
     private static func findOpenBracket(
-        in text: String,
+        in text: NSString,
         from startIndex: Int,
         openChar: Character,
         closeChar: Character
     ) -> Int? {
-        let utf16View = text.utf16
-        let totalCount = utf16View.count
-        guard startIndex >= 0, startIndex < totalCount else { return nil }
+        guard startIndex >= 0, startIndex < text.length else { return nil }
 
         var depth = 1
-        var index = startIndex
-        var cursor = utf16View.index(utf16View.startIndex, offsetBy: startIndex)
-
-        while index >= 0 {
-            if let scalar = Unicode.Scalar(utf16View[cursor]) {
-                let char = Character(scalar)
-                if char == closeChar {
-                    depth += 1
-                } else if char == openChar {
-                    depth -= 1
-                    if depth == 0 {
-                        return index
-                    }
+        for index in stride(from: startIndex, through: 0, by: -1) {
+            guard let char = character(in: text, at: index) else { continue }
+            if char == closeChar {
+                depth += 1
+            } else if char == openChar {
+                depth -= 1
+                if depth == 0 {
+                    return index
                 }
-            }
-            index -= 1
-            if index >= 0 {
-                cursor = utf16View.index(before: cursor)
             }
         }
 

@@ -196,6 +196,37 @@ final class EditorKernelPureLogicTests: XCTestCase {
         XCTAssertNil(bridge.lspRange(from: NSRange(location: 1, length: Int.max), in: "abc"))
     }
 
+    func testTextViewBridgeIndexedPositionsMatchLinearScanForEveryOffset() {
+        let bridge = TextViewBridge()
+        let text = "alpha\n😀beta\r\ne\u{301}\n"
+        let table = LineOffsetTable(content: text)
+
+        for offset in 0...(text as NSString).length {
+            let indexed = bridge.lspPosition(utf16Offset: offset, in: text, lineTable: table)
+            let linear = bridge.lspPosition(utf16Offset: offset, in: text)
+            XCTAssertEqual(indexed?.line, linear?.line)
+            XCTAssertEqual(indexed?.character, linear?.character)
+        }
+    }
+
+    func testTextViewBridgeIgnoresMismatchedLineTable() {
+        let bridge = TextViewBridge()
+        let text = "a\n😀b"
+        let range = NSRange(location: 2, length: 3)
+
+        let indexed = bridge.lspRange(
+            from: range,
+            in: text,
+            lineTable: LineOffsetTable(content: "")
+        )
+        let linear = bridge.lspRange(from: range, in: text)
+
+        XCTAssertEqual(indexed?.start.line, linear?.start.line)
+        XCTAssertEqual(indexed?.start.character, linear?.start.character)
+        XCTAssertEqual(indexed?.end.line, linear?.end.line)
+        XCTAssertEqual(indexed?.end.character, linear?.end.character)
+    }
+
     func testTextViewBridgeLastCharacterKeepsComposedCharactersIntact() {
         XCTAssertEqual(TextViewBridge.lastCharacter(before: 1, in: "a"), "a")
         XCTAssertEqual(TextViewBridge.lastCharacter(before: 2, in: "😀"), "😀")

@@ -116,6 +116,7 @@ public final class EditorCoordinator: TextViewCoordinator, TextViewDelegate, @un
                 range: range,
                 text: string,
                 in: textView,
+                lineTable: state?.currentLineTable(),
                 captureUndoState: {
                     state?.captureUndoState()
                 }

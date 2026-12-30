@@ -17,7 +17,7 @@ import os
 /// 因此在后台线程计算后再带回主线程（见 issue #1277）。
 struct DocumentDerivedScan: Sendable {
     let longestLine: LongestDetectedLine?
-    let totalLines: Int
+    let lineTable: LineOffsetTable
 }
 
 /// 编辑器状态管理器
@@ -1973,7 +1973,7 @@ public final class EditorState: ObservableObject, SuperLog {
                     let content = restoredDirtyBody ?? document.content
                     return DocumentDerivedScan(
                         longestLine: LongLineDetector.findLongestLine(in: content),
-                        totalLines: EditorTextMetrics.totalLineCount(in: content)
+                        lineTable: LineOffsetTable(content: content)
                     )
                 }.value
 
@@ -2009,6 +2009,11 @@ public final class EditorState: ObservableObject, SuperLog {
                             _ = self.documentController.load(text: content)
                             // 整体替换无法用增量更新推导，丢弃行偏移表缓存（见 issue #1278）。
                             self.invalidateLineTableCache()
+                            if let lineTable = derivedScan?.lineTable {
+                                self.installLineTableCache(lineTable)
+                            } else {
+                                self.applyTotalLineCountAfterReplacement(of: content)
+                            }
                             // 持久化基线始终是磁盘内容，脏正文的差异才能被保存流程识别。
                             self.documentController.markPersistedText(diskContent)
                             self.content = self.documentController.textStorage
@@ -2035,9 +2040,6 @@ public final class EditorState: ObservableObject, SuperLog {
                                 self.detectedLanguage = nil
                             }
 
-                            self.totalLines = derivedScan?.totalLines ?? EditorTextMetrics.totalLineCount(in: content)
-                            self.cachedTotalLineCount = self.totalLines
-                            self.totalLineCountRequiresRescan = false
                             self.resetViewportObservation(totalLines: self.totalLines)
                             self.inlayHintProvider.clear()
                             self.codeActionProvider.clear()
@@ -3517,6 +3519,14 @@ public final class EditorState: ObservableObject, SuperLog {
     ///
     /// 缓存命中时直接返回；长度不一致时全量重建一次。
     /// 详见 `cachedLineTable` 的说明（issue #1278）。
+    func installLineTableCache(_ table: LineOffsetTable) {
+        cachedLineTable = table
+        cachedLineTableLength = table.totalUTF16Length
+        cachedTotalLineCount = table.lineCount
+        totalLineCountRequiresRescan = false
+        totalLines = table.lineCount
+    }
+
     func currentLineTable() -> LineOffsetTable? {
         guard let content else { return nil }
         let currentLength = content.length
@@ -3836,8 +3846,15 @@ public final class EditorState: ObservableObject, SuperLog {
         )
     }
 
-    private func editorPosition(utf16Offset: Int, in text: String) -> Position? {
-        guard utf16Offset >= 0, utf16Offset <= text.utf16.count else { return nil }
+    func editorPosition(utf16Offset: Int, in text: String) -> Position? {
+        let utf16Count = (text as NSString).length
+        guard utf16Offset >= 0, utf16Offset <= utf16Count else { return nil }
+
+        if let table = currentLineTable(),
+           table.totalUTF16Length == utf16Count,
+           let position = table.position(utf16Offset: utf16Offset) {
+            return Position(line: position.line, character: position.character)
+        }
 
         var consumed = 0
         var line = 0

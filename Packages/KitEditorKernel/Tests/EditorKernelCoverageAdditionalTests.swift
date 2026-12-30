@@ -40,6 +40,32 @@ struct BracketAndIndentCoverageTests {
     }
 
     @Test
+    func findMatchingBracketPreservesUTF16OffsetsAroundUnicode() {
+        let text = "😀(a[b])e\u{301}"
+        let expectations = [
+            3: (2, 7),
+            5: (4, 6),
+            7: (2, 7),
+            8: (2, 7),
+        ]
+        for (cursor, expected) in expectations {
+            let match = BracketMatcher.findMatchingBracket(in: text, at: cursor, config: config)
+            #expect(match?.openPosition == expected.0)
+            #expect(match?.closePosition == expected.1)
+        }
+        #expect(BracketMatcher.findMatchingBracket(in: text, at: 1, config: config) == nil)
+    }
+
+    @Test
+    func findMatchingBracketHandlesManyNonBracketCursorPositions() {
+        let text = String(repeating: "let 名称 = \"😀\"\n", count: 2_000)
+        let length = (text as NSString).length
+        for cursor in stride(from: 0, through: length, by: 97) {
+            #expect(BracketMatcher.findMatchingBracket(in: text, at: cursor, config: config) == nil)
+        }
+    }
+
+    @Test
     func shouldAutoCloseRespectsStringAndCommentContexts() {
         let python = BracketPairsConfig.defaultForLanguage("python")
         // Inside a string literal -> no auto-close for quotes

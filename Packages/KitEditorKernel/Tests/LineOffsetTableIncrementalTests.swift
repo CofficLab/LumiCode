@@ -284,4 +284,73 @@ struct LineOffsetTableIncrementalTests {
         }
         #expect(updated.totalUTF16Length == expected.totalUTF16Length)
     }
+
+    @Test
+    func positionMatchesLinearUTF16ScanForEveryOffset() {
+        let samples = ["", "abc", "a\nb\n", "a\n😀b\r\ne\u{301}\n"]
+        for text in samples {
+            let table = LineOffsetTable(content: text)
+            for offset in 0...(text as NSString).length {
+                let actual = table.position(utf16Offset: offset)
+                let expected = linearPosition(utf16Offset: offset, in: text)
+                #expect(actual?.line == expected?.line)
+                #expect(actual?.character == expected?.character)
+            }
+            #expect(table.position(utf16Offset: -1) == nil)
+            #expect(table.position(utf16Offset: table.totalUTF16Length + 1) == nil)
+        }
+    }
+
+    @Test
+    func incrementalPositionsMatchFullRebuildForMixedUnicodeEdits() {
+        var text = "alpha\n😀beta\ngamma\r\ne\u{301}\n"
+        var table = LineOffsetTable(content: text)
+        var seed: UInt64 = 0x5eed
+        let replacements = ["x", "\n", "😀", "", "e\u{301}", "\n\n"]
+
+        for _ in 0..<120 {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let length = (text as NSString).length
+            let location = Int(seed % UInt64(length + 1))
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let editLength = Int(seed % UInt64(min(4, length - location) + 1))
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let replacement = replacements[Int(seed % UInt64(replacements.count))]
+            let range = NSRange(location: location, length: editLength)
+            text = (text as NSString).replacingCharacters(in: range, with: replacement)
+            table = table.update(
+                editRange: range,
+                changeInLength: (replacement as NSString).length - editLength,
+                newContent: replacement
+            )
+
+            let rebuilt = LineOffsetTable(content: text)
+            #expect(table.totalUTF16Length == rebuilt.totalUTF16Length)
+            #expect(table.lineCount == rebuilt.lineCount)
+            for offset in 0...rebuilt.totalUTF16Length {
+                let actual = table.position(utf16Offset: offset)
+                let expected = rebuilt.position(utf16Offset: offset)
+                #expect(actual?.line == expected?.line)
+                #expect(actual?.character == expected?.character)
+            }
+        }
+    }
+
+    private func linearPosition(utf16Offset: Int, in text: String) -> (line: Int, character: Int)? {
+        guard utf16Offset >= 0, utf16Offset <= (text as NSString).length else { return nil }
+        var line = 0
+        var character = 0
+        var consumed = 0
+        for unit in text.utf16 {
+            if consumed == utf16Offset { break }
+            if unit == 0x0A {
+                line += 1
+                character = 0
+            } else {
+                character += 1
+            }
+            consumed += 1
+        }
+        return (line, character)
+    }
 }

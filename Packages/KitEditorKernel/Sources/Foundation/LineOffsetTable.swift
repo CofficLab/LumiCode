@@ -36,6 +36,11 @@ public struct LineOffsetTable: Sendable {
         return lineStarts[line]
     }
 
+    public func position(utf16Offset: Int) -> (line: Int, character: Int)? {
+        guard let line = lineContaining(utf16Offset: utf16Offset) else { return nil }
+        return (line, utf16Offset - lineStarts[line])
+    }
+
     public func lineContaining(utf16Offset: Int) -> Int? {
         guard utf16Offset >= 0, utf16Offset <= totalUTF16Length, !lineStarts.isEmpty else {
             return nil

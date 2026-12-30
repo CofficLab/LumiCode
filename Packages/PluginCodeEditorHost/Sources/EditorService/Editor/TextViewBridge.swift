@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import EditorKernel
 import EditorSource
 import EditorTextView
 import LanguageServerProtocol
@@ -82,9 +83,10 @@ final class TextViewBridge {
         range: NSRange,
         text: String,
         in textView: TextView,
+        lineTable: LineOffsetTable? = nil,
         captureUndoState: () -> EditorUndoState?
     ) -> Bool {
-        guard let lspRange = lspRange(from: range, in: textView.string) else {
+        guard let lspRange = lspRange(from: range, in: textView.string, lineTable: lineTable) else {
             pendingNativeEdit = nil
             return false
         }
@@ -139,7 +141,7 @@ final class TextViewBridge {
         let text = textView?.string ?? ""
         let selection = textView?.selectionManager.textSelections.first?.range ?? NSRange(location: 0, length: 0)
         let offset = max(selection.location, 0)
-        let position = lspPosition(utf16Offset: offset, in: text)
+        let position = state.editorPosition(utf16Offset: offset, in: text)
             ?? Position(line: max(state.cursorLine - 1, 0), character: max(state.cursorColumn - 1, 0))
 
         return EditorInteractionContext(
@@ -166,8 +168,8 @@ final class TextViewBridge {
         return nsText.substring(with: characterRange)
     }
 
-    func lspRange(from nsRange: NSRange, in text: String) -> LSPRange? {
-        let utf16Count = text.utf16.count
+    func lspRange(from nsRange: NSRange, in text: String, lineTable: LineOffsetTable? = nil) -> LSPRange? {
+        let utf16Count = (text as NSString).length
         let startOffset = nsRange.location
         let endResult = nsRange.location.addingReportingOverflow(nsRange.length)
 
@@ -181,16 +183,23 @@ final class TextViewBridge {
             return nil
         }
 
-        guard let start = lspPosition(utf16Offset: startOffset, in: text),
-              let end = lspPosition(utf16Offset: endOffset, in: text) else {
+        guard let start = lspPosition(utf16Offset: startOffset, in: text, lineTable: lineTable),
+              let end = lspPosition(utf16Offset: endOffset, in: text, lineTable: lineTable) else {
             return nil
         }
 
         return LSPRange(start: start, end: end)
     }
 
-    func lspPosition(utf16Offset: Int, in text: String) -> Position? {
-        guard utf16Offset >= 0, utf16Offset <= text.utf16.count else { return nil }
+    func lspPosition(utf16Offset: Int, in text: String, lineTable: LineOffsetTable? = nil) -> Position? {
+        let utf16Count = (text as NSString).length
+        guard utf16Offset >= 0, utf16Offset <= utf16Count else { return nil }
+
+        if let lineTable,
+           lineTable.totalUTF16Length == utf16Count,
+           let position = lineTable.position(utf16Offset: utf16Offset) {
+            return Position(line: position.line, character: position.character)
+        }
 
         var line = 0
         var character = 0
