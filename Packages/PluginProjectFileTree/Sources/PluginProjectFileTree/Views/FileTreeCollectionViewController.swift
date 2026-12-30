@@ -103,6 +103,9 @@ final class FileTreeCollectionViewController: NSViewController, SuperLog, FileTr
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = false
+        scrollView.backgroundColor = .clear
+        view.layer?.backgroundColor = NSColor.clear.cgColor
         scrollView.documentView = collectionView
 
         view.addSubview(scrollView)

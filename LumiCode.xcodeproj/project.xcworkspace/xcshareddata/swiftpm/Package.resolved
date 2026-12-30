@@ -303,8 +303,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/lumi-softworks/LumiProvidersLayout.git",
       "state" : {
-        "revision" : "0df572d7082397934ac489b3ea83e339b2a2d84b",
-        "version" : "1.1.1"
+        "revision" : "85f06ca387ed28099aea86eb26d9374ac3efd43f",
+        "version" : "1.1.2"
       }
     },
     {
@@ -330,8 +330,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/lumi-softworks/LumiThemePack.git",
       "state" : {
-        "revision" : "64c01f927a230b6340343c7b511654ebefe6502d",
-        "version" : "1.3.0"
+        "revision" : "a593f3a2ad7d20d31b9a8e7c77aee354499fa9ae",
+        "version" : "1.3.1"
       }
     },
     {

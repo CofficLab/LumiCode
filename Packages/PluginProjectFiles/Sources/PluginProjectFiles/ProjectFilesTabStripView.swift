@@ -13,7 +13,7 @@ public struct ProjectFilesTabStripView: View {
     public var body: some View {
         AppToolbarContainer(
             height: 40,
-            backgroundStyle: .panel,
+            backgroundStyle: .custom(theme.background),
             padding: EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
         ) {
             if viewModel.tabState.fileURLs.isEmpty {
@@ -75,7 +75,7 @@ private struct ProjectFilesTabItem: View {
         .padding(.trailing, 4)
         .frame(minHeight: 28)
         .appSurface(
-            style: isActive ? .listRowSelected : .listRow,
+            style: isActive ? .custom(theme.surface) : .listRow,
             cornerRadius: 7,
             borderColor: isActive ? theme.primary.opacity(0.35) : nil
         )

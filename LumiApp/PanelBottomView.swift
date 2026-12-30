@@ -11,6 +11,7 @@ struct PanelBottomView: View {
     @ObservedObject var provider: PanelBottomProvider
     let onCollapse: () -> Void
 
+    @LumiTheme private var theme
     @State private var mountedIDs: Set<String> = []
 
     init(provider: PanelBottomProvider, onCollapse: @escaping () -> Void = {}) {
@@ -24,6 +25,7 @@ struct PanelBottomView: View {
             Divider()
             content
         }
+        .background(theme.surface)
         .onAppear { mountActiveItem() }
         .onChange(of: provider.activeItemID) { _ in
             mountActiveItem()
