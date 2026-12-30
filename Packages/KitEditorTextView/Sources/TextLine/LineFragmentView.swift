@@ -85,6 +85,6 @@ open class LineFragmentView: NSView {
             return
         }
 
-        renderer?.draw(lineFragment: lineFragment, in: context, yPos: 0.0)
+        renderer?.draw(lineFragment: lineFragment, in: context, yPos: 0.0, visibleRect: dirtyRect)
     }
 }

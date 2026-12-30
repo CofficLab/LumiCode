@@ -22,6 +22,7 @@ public final class LineFragmentRenderer {
         let contentOffset: Int
         let position: CGPoint
         let context: CGContext
+        let visibleRect: CGRect?
     }
 
     weak var textStorage: NSTextStorage?
@@ -43,7 +44,8 @@ public final class LineFragmentRenderer {
     ///   - lineFragment: The line fragment to drawn
     ///   - context: The drawing context to draw into.
     ///   - yPos: In the drawing context, what `y` position to start drawing at.
-    public func draw(lineFragment: LineFragment, in context: CGContext, yPos: CGFloat) {
+    ///   - visibleRect: The visible bounds in user space, used to bound invisible-character drawing work.
+    public func draw(lineFragment: LineFragment, in context: CGContext, yPos: CGFloat, visibleRect: CGRect? = nil) {
         if invisibleCharacterDelegate?.invisibleStyleShouldClearCache() == true {
             attributedStringCache.removeAll(keepingCapacity: true)
         }
@@ -81,11 +83,14 @@ public final class LineFragmentRenderer {
                 CTLineDraw(ctLine, context)
 
                 drawInvisibles(
-                    lineFragment: lineFragment,
-                    for: ctLine,
-                    contentOffset: currentLocation,
-                    position: CGPoint(x: currentPosition, y: yPos),
-                    in: context
+                    forDrawingContext: InvisibleDrawingContext(
+                        lineFragment: lineFragment,
+                        ctLine: ctLine,
+                        contentOffset: currentLocation,
+                        position: CGPoint(x: currentPosition, y: yPos),
+                        context: context,
+                        visibleRect: visibleRect ?? context.boundingBoxOfClipPath
+                    )
                 )
             case .attachment(let attachment):
                 attachment.attachment.draw(
@@ -105,32 +110,47 @@ public final class LineFragmentRenderer {
         context.restoreGState()
     }
 
-    private func drawInvisibles(
-        lineFragment: LineFragment,
-        for ctLine: CTLine,
-        contentOffset: Int,
-        position: CGPoint,
-        in context: CGContext
-    ) {
+    private func drawInvisibles(forDrawingContext drawingContext: InvisibleDrawingContext) {
         guard let textStorage, let invisibleCharacterDelegate else { return }
 
-        let drawingContext = InvisibleDrawingContext(
-            lineFragment: lineFragment,
-            ctLine: ctLine,
-            contentOffset: contentOffset,
-            position: position,
-            context: context
-        )
-
         let range = createTextRange(for: drawingContext).clamped(to: (textStorage.string as NSString).length)
-        let string = (textStorage.string as NSString).substring(with: range)
+        guard range.length > 0 else { return }
+        let (visibleRange, sliceOffset) = visibleSubrange(
+            of: range,
+            ctLine: drawingContext.ctLine,
+            position: drawingContext.position,
+            visibleRect: drawingContext.visibleRect
+        )
+        guard visibleRange.length > 0 else { return }
+        let string = (textStorage.string as NSString).substring(with: visibleRange)
+        let ctOffset = CTLineGetStringRange(drawingContext.ctLine).location + sliceOffset
 
         processInvisibleCharacters(
             in: string,
-            range: range,
+            range: visibleRange,
+            ctOffset: ctOffset,
             delegate: invisibleCharacterDelegate,
             drawingContext: drawingContext
         )
+    }
+
+    private func visibleSubrange(
+        of range: NSRange,
+        ctLine: CTLine,
+        position: CGPoint,
+        visibleRect: CGRect?
+    ) -> (NSRange, Int) {
+        guard let visibleRect, visibleRect.width.isFinite, visibleRect.width > 0, visibleRect.width < 1_000_000 else {
+            return (range, 0)
+        }
+        let ctRange = CTLineGetStringRange(ctLine)
+        let leftX = max(0, visibleRect.minX - position.x - 40)
+        let rightX = max(leftX, visibleRect.maxX - position.x + 40)
+        let startIndex = CTLineGetStringIndexForPosition(ctLine, CGPoint(x: leftX, y: 0))
+        let endIndex = CTLineGetStringIndexForPosition(ctLine, CGPoint(x: rightX, y: 0))
+        let relativeStart = min(max(0, startIndex - ctRange.location), range.length)
+        let relativeEnd = min(max(relativeStart, endIndex - ctRange.location), range.length)
+        return (NSRange(location: range.location + relativeStart, length: relativeEnd - relativeStart), relativeStart)
     }
 
     private func createTextRange(for drawingContext: InvisibleDrawingContext) -> NSRange {
@@ -143,13 +163,12 @@ public final class LineFragmentRenderer {
     private func processInvisibleCharacters(
         in string: String,
         range: NSRange,
+        ctOffset: Int,
         delegate: InvisibleCharactersDelegate,
         drawingContext: InvisibleDrawingContext
     ) {
         drawingContext.context.saveGState()
         defer { drawingContext.context.restoreGState() }
-
-        lazy var offset = CTLineGetStringRange(drawingContext.ctLine).location
 
         for (idx, character) in string.utf16.enumerated()
         where delegate.triggerCharacters.contains(character) {
@@ -157,7 +176,7 @@ public final class LineFragmentRenderer {
                 character: character,
                 at: idx,
                 in: range,
-                offset: offset,
+                offset: ctOffset,
                 delegate: delegate,
                 drawingContext: drawingContext
             )
