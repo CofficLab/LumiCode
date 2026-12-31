@@ -25,6 +25,32 @@ struct EditorSurfaceContentResolverTests {
         #expect(kind != .empty)
     }
 
+    @Test("custom file surface overrides binary preview when plugin surface is registered and falls back when withdrawn")
+    func customSurfaceOverridesAndFallsBack() {
+        let sqliteURL = URL(fileURLWithPath: "/tmp/app.sqlite")
+        let registered = EditorSurfaceContentResolver.resolve(
+            currentFileURL: sqliteURL,
+            hasContent: false,
+            hasTextSurfaceCoordinators: false,
+            isBinaryFile: true,
+            isFileLoadInProgress: false,
+            fileLoadErrorMessage: nil,
+            hasCustomSurface: true
+        )
+        #expect(registered == .customSurface(sqliteURL))
+
+        let withdrawn = EditorSurfaceContentResolver.resolve(
+            currentFileURL: sqliteURL,
+            hasContent: false,
+            hasTextSurfaceCoordinators: false,
+            isBinaryFile: true,
+            isFileLoadInProgress: false,
+            fileLoadErrorMessage: nil,
+            hasCustomSurface: false
+        )
+        #expect(withdrawn == .binaryPreview(sqliteURL))
+    }
+
     @Test("switching from one binary file to another shows loading instead of stale preview")
     func binarySwitchInProgressShowsLoading() {
         let kind = EditorSurfaceContentResolver.resolve(

@@ -417,6 +417,7 @@ final class LumiCodeTests: XCTestCase {
 
         let swiftOpened = await waitUntil {
             editor.documents.activeDocument?.uri.standardizedFileURL == swiftFile.standardizedFileURL
+                && editor.documents.activeDocument?.languageID == "swift"
         }
         XCTAssertTrue(swiftOpened, "pinning main.swift must open it in EditorProviding")
         XCTAssertEqual(editor.documents.activeDocument?.languageID, "swift")
@@ -428,6 +429,7 @@ final class LumiCodeTests: XCTestCase {
         XCTAssertTrue(project.openFileURLs.contains(jsonFile.standardizedFileURL))
         let jsonOpened = await waitUntil {
             editor.documents.activeDocument?.uri.standardizedFileURL == jsonFile.standardizedFileURL
+                && editor.documents.activeDocument?.languageID == "json"
         }
         XCTAssertTrue(jsonOpened, "pinning config.json must switch active editor document")
         XCTAssertEqual(editor.documents.activeDocument?.languageID, "json")

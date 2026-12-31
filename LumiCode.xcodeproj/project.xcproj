@@ -26,6 +26,10 @@
     },
     {
       "kind": "local",
+      "path": "Packages/KitDatabaseViewer"
+    },
+    {
+      "kind": "local",
       "path": "Packages/PluginCodeEditor"
     },
     {
@@ -35,6 +39,10 @@
     {
       "kind": "local",
       "path": "Packages/PluginCodeEditorLanguages"
+    },
+    {
+      "kind": "local",
+      "path": "Packages/PluginDatabasePreview"
     },
     {
       "kind": "local",
@@ -365,6 +373,27 @@
         {
           "package": "PluginEditorPreview",
           "product-name": "PluginEditorPreview",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "KitDatabaseViewer",
+          "product-name": "KitDatabaseViewer",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginDatabasePreview",
+          "product-name": "PluginDatabasePreview",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "ProviderEditor",
+          "product-name": "ProviderEditor",
           "build-phase": {
             "build-phase": "frameworks"
           }

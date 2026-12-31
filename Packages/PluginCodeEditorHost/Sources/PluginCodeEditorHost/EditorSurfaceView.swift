@@ -1,6 +1,7 @@
 import EditorService
 import EditorSource
 import LumiUI
+import ProviderEditor
 import SwiftUI
 
 /// Host-owned standard source editor surface.
@@ -9,6 +10,7 @@ import SwiftUI
 /// concrete `EditorService` and `EditorSource` types behind the host boundary.
 struct EditorSurfaceView: View {
     @ObservedObject var state: EditorState
+    @ObservedObject private var fileSurfaceRegistry: EditorFileSurfaceRegistry
 
     private let adapter = SourceEditorAdapter()
 
@@ -17,8 +19,9 @@ struct EditorSurfaceView: View {
     @State private var scrollCoordinator: ScrollCoordinator?
     @State private var contextMenuCoordinator: ContextMenuCoordinator?
 
-    init(state: EditorState) {
+    init(state: EditorState, fileSurfaceRegistry: EditorFileSurfaceRegistry = .shared) {
         _state = ObservedObject(wrappedValue: state)
+        _fileSurfaceRegistry = ObservedObject(wrappedValue: fileSurfaceRegistry)
     }
 
     var body: some View {
@@ -45,6 +48,12 @@ struct EditorSurfaceView: View {
                 BinaryFilePreviewView(url: url)
                     .id(url)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .customSurface(let url):
+                if let surfaceProvider = fileSurfaceRegistry.provider(for: url) {
+                    surfaceProvider.makeView(for: url)
+                        .id(url)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             case .loadError(let message):
                 AppEmptyState(
                     icon: "exclamationmark.triangle",
@@ -72,7 +81,8 @@ struct EditorSurfaceView: View {
                 && contextMenuCoordinator != nil,
             isBinaryFile: state.isBinaryFile,
             isFileLoadInProgress: state.isFileLoadInProgress,
-            fileLoadErrorMessage: state.fileLoadErrorMessage
+            fileLoadErrorMessage: state.fileLoadErrorMessage,
+            hasCustomSurface: state.currentFileURL.map { fileSurfaceRegistry.handles($0) } ?? false
         )
     }
 
