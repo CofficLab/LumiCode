@@ -38,6 +38,10 @@
     },
     {
       "kind": "local",
+      "path": "Packages/PluginEditorPreview"
+    },
+    {
+      "kind": "local",
       "path": "Packages/PluginProjectFileTree"
     },
     {
@@ -354,6 +358,13 @@
         {
           "package": "PluginCodeEditor",
           "product-name": "PluginCodeEditor",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        },
+        {
+          "package": "PluginEditorPreview",
+          "product-name": "PluginEditorPreview",
           "build-phase": {
             "build-phase": "frameworks"
           }

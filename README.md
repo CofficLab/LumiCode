@@ -2,14 +2,15 @@
 
 A minimal, native macOS code editor built on Lumi's `LumiFactory` plugin architecture.
 
-LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, Tree-sitter syntax highlighting, and an integrated bottom terminal panel (enabled by default), plus a native Settings window with General, Appearance, Plugin Manager, Projects, About, and Lumi's theme system. There is no chat panel, AI agent, activity bar, or status bar item.
+LumiCode keeps only the essentials: a file tree on the left, the current file on the right with an open-file tab bar, Tree-sitter syntax highlighting, and an integrated bottom panel with a terminal and Markdown/image preview (both enabled by default), plus a native Settings window with General, Appearance, Plugin Manager, Projects, About, and Lumi's theme system. There is no chat panel, AI agent, activity bar, or status bar item.
 
 ## Features
 
 - **Left file tree**: Browse the opened folder's directory tree (`explorer` rail tab).
 - **Code editor with tabs**: Open and switch between source files in the main content area.
 - **Bottom terminal panel**: Integrated shell sessions in a bottom panel tab above the editor, **enabled by default**. Click the terminal icon at the top-right of the toolbar (next to Settings) or the chevron in the panel header to collapse/expand it; collapse keeps running shells alive, and clicking the toolbar terminal icon while the Terminal plugin is disabled re-enables it. Terminal sessions start in the current project directory when a folder is open.
-- **Plugin Manager**: Open **Settings → Plugin Manager** (`puzzlepiece.extension` icon) to enable or disable user-configurable plugins (including Terminal). A fresh install starts with Terminal enabled; your choice is persisted per app data directory and restored on next launch.
+- **Markdown & image preview**: A **Preview** tab in the bottom panel, **enabled by default**, renders the selected Markdown (`.md`, `.markdown`, `.mdown`, `.mkdn`, `.mkd`) or image file using `KitMarkdown`. Markdown reloads silently when the file changes on disk (e.g. after saving in the editor or an external edit). The tab appears only while a previewable file is selected, and the bottom panel footer is shown whenever Terminal or Preview has items (even with Terminal disabled). Toggle it independently in **Settings → Plugin Manager**.
+- **Plugin Manager**: Open **Settings → Plugin Manager** (`puzzlepiece.extension` icon) to enable or disable user-configurable plugins (including Terminal and Editor Preview). A fresh install starts with Terminal and Editor Preview enabled; your choice is persisted per app data directory and restored on next launch.
 - **Tree-sitter syntax highlighting**: Built-in grammars and highlight queries for Swift, JavaScript, TypeScript, TSX, JSON, Markdown, Python, Shell, and YAML.
 - **Settings window**: Click the gear button at the top-right of the toolbar or press `⌘,` to open Settings, with General, Appearance, Plugin Manager, Projects, and About pages. Both the **General** page (`LumiPluginSettingGeneral`) and the **About** page (`LumiPluginAbout`, listing the project site, legal links, and other Coffic Lab products) come from shared packages.
 - **Lumi theme system**: Choose from 34 built-in and catalog color themes in **Settings → Appearance**; app chrome and editor syntax colors switch together and the selection is persisted. Appearance also includes **File Icon Theme** selection with previews: the Material Icon Theme plugin (`IconMaterialPlugin`, powered by Material Icon Theme SVGs) is enabled by default and auto-selected when no icon theme has been chosen. Three additional icon plugins — `IconCatppuccinPlugin` (Catppuccin pastel icons), `IconSetiPlugin` (classic VS Code Seti icons), and `IconTablerPlugin` (monochrome Tabler line icons) — are also enabled by default without overriding the current selection. All four can be toggled in **Plugin Manager**, with automatic fallback to Lumi's built-in SF Symbol icons when the active icon plugin is disabled.
@@ -19,7 +20,7 @@ LumiCode keeps only the essentials: a file tree on the left, the current file on
 
 ## Architecture
 
-The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and nineteen plugins:
+The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory` and twenty plugins:
 
 | Plugin | Responsibility |
 | --- | --- |
@@ -30,6 +31,7 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `ProjectFileTreePlugin` | File tree rail tab (`explorer`) |
 | `ProjectFilesPlugin` | Open-file management and document lifecycle |
 | `CodeEditorPlugin` | Workbench view, project-to-editor synchronization, and theme bridging |
+| `EditorPreviewPlugin` | Markdown and image preview in a bottom-panel **Preview** tab (`Packages/PluginEditorPreview`, rendered with local `Packages/LumiKitMarkdown`) with `.enabledByDefault` policy |
 | `PluginSettingView` | Settings window shell and sidebar (`SettingViewProviding`) |
 | `SettingViewHostPlugin` | Keeps the settings provider registered as a host provider |
 | `SettingGeneralPlugin` | General settings page from `LumiPluginSettingGeneral` (`1.4.1`): app bundle/version info and Stable Check for Updates (bridged to Sparkle via `GeneralSettingsUpdateBridge`), with unsupported CLI/manuals/diagnostics/uninstall sections and duplicate menu/website links disabled |
@@ -44,6 +46,8 @@ The host manifest in `LumiApp/LumiApp.swift` assembles the app with `LumiFactory
 | `IconTablerPlugin` | Minimal monochrome Tabler line icon theme from `LumiPluginIconTabler` (`1.0.0`), `.enabledByDefault` and opt-in selection |
 
 `RootViewProviding` and `RailViewProviding` come from LumiFactory's workbench layout with the toolbar enabled and the welcome placeholder and trailing pane disabled. The content footer hosts `PanelBottomView`, which lazy-mounts and keeps panel tab views alive; the footer is shown while Terminal (or another bottom-panel contributor) has items and is expanded, and is uninstalled when all contributors are disabled. `LumiFactory` provides the Settings window scene, `⌘,` shortcut, theme synchronization, editor theme observer, plugin enable-state persistence (`PluginEnabledStateStore` exposed through `PluginManaging`), and the app menu **Check for Updates…** command (wired to `manifest.features.checkForUpdates`).
+
+Preview rendering uses two local packages alongside Lumi's shared `ProviderPanelBottom` contract: `Packages/PluginEditorPreview` (synced from Lumi's editor preview plugin) and `Packages/LumiKitMarkdown` (vendored from `LumiKitMarkdown` `1.0.2`, commit `78b57d4`). `LumiKitMarkdown` is vendored rather than consumed remotely because upstream `ChimeHQ/SwiftTreeSitter` removed its `0.25.x` tags; the local `Packages/LumiKitMarkdown/Package.swift` points `SwiftTreeSitter` at `Packages/SwiftTreeSitter` (the same commit `08ef81e`) and pins `tree-sitter-swift` / `tree-sitter-typescript` to the same revisions as `PluginCodeEditorLanguages`.
 
 Software updates are owned by the host (`AppUpdateController` in `LumiApp/AppUpdateController.swift`), which wraps Sparkle's `SPUStandardUpdaterController` with a per-architecture feed URL (`appcast-arm64.xml` on Apple Silicon, `appcast-x86_64.xml` on Intel) from `https://github.com/CofficLab/LumiCode/releases/latest/download/`. Sparkle is pinned to `2.10.1` in `LumiCode.xcodeproj/project.xcproj`, and `SUPublicEDKey` in `LumiApp/LumiCode-Info.plist` matches the repository's EdDSA private key.
 

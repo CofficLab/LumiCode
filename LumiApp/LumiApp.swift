@@ -6,6 +6,7 @@ import PluginAbout
 import PluginCodeEditor
 import PluginCodeEditorHost
 import PluginCodeEditorLanguages
+import PluginEditorPreview
 import PluginIconCatppuccin
 import PluginIconMaterial
 import PluginIconSeti
@@ -111,6 +112,7 @@ enum LumiCodeAssembly {
         "com.coffic.lumi.plugin.project-file-tree",
         "com.coffic.lumi.plugin.project-files",
         "com.coffic.lumi.plugin.code-editor",
+        "com.coffic.lumi.plugin.editor-preview",
         "com.coffic.lumicode.plugin.setting-view",
         "com.coffic.lumi.plugin.setting-view-host",
         "com.coffic.lumicode.plugin.setting-general",
@@ -127,6 +129,7 @@ enum LumiCodeAssembly {
 
     static let pluginManagerPluginID = "com.coffic.lumicode.plugin.plugin-manager"
     static let terminalPluginID = "com.coffic.lumi.plugin.terminal"
+    static let editorPreviewPluginID = "com.coffic.lumi.plugin.editor-preview"
     static let aboutPluginID = "com.coffic.lumicode.plugin.about"
     static let iconMaterialPluginID = "com.coffic.lumi.plugin.icon-material"
     static let iconCatppuccinPluginID = "com.coffic.lumi.plugin.icon-catppuccin"
@@ -171,6 +174,7 @@ enum LumiCodeAssembly {
                     ProjectFileTreePlugin(),
                     ProjectFilesPlugin(),
                     CodeEditorPlugin(),
+                    EditorPreviewPlugin(),
                     PluginSettingView(id: "com.coffic.lumicode.plugin.setting-view"),
                     SettingViewHostPlugin(),
                     SettingGeneralPlugin(configuration: LumiCodeGeneralSettings.configuration),

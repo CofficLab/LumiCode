@@ -71,7 +71,7 @@ final class AdditionalIconThemesIntegrationTests: XCTestCase {
     func testAdditionalIconPluginsAreDeclaredInProductionAssembly() {
         let manifest = LumiCodeAssembly.makeManifest(dataRootDirectory: makeTempDirectory())
         let plugins = manifest.makePlugins()
-        XCTAssertEqual(plugins.count, 19)
+        XCTAssertEqual(plugins.count, 20)
 
         let expected: [(String, (Any) -> Bool)] = [
             (LumiCodeAssembly.iconCatppuccinPluginID, { $0 is IconCatppuccinPlugin }),

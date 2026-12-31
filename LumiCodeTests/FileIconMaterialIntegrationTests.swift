@@ -73,7 +73,7 @@ final class FileIconMaterialIntegrationTests: XCTestCase {
     func testIconMaterialIsDeclaredInProductionAssemblyWithEnabledByDefaultPolicy() {
         let manifest = LumiCodeAssembly.makeManifest(dataRootDirectory: makeTempDirectory())
         let plugins = manifest.makePlugins()
-        XCTAssertEqual(plugins.count, 19)
+        XCTAssertEqual(plugins.count, 20)
         XCTAssertTrue(LumiCodeAssembly.pluginIDs.contains(LumiCodeAssembly.iconMaterialPluginID))
 
         let plugin = plugins.first(where: { $0.id == LumiCodeAssembly.iconMaterialPluginID })
