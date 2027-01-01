@@ -27,6 +27,9 @@ final class TextViewBridge {
         }
 
         jumpDelegate?.textViewController = controller
+        if let storage = controller.textView?.textStorage {
+            jumpDelegate?.textStorage = storage
+        }
         if let client = controller.treeSitterClient {
             jumpDelegate?.treeSitterClient = client
         }
